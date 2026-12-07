@@ -28,6 +28,7 @@ import { OrdersTable } from "./OrdersTable.tsx";
 import { computeLivePnl, computeLivePrice } from "../../lib/livePnl.ts";
 import { safeStorage } from "../../lib/safe-storage.ts";
 import { isHlMarketData } from "../../hyperliquid/ui/mode.ts";
+import { useIsDark } from "../../lib/theme.ts";
 
 type TradingActionError = {
   error?: { message?: string };
@@ -431,7 +432,7 @@ function EconomicCalendar() {
     () => safeStorage.getItem("tvEconCalendar") !== "false",
   );
   const useTvCalendar = tvAllowed && tvPref;
-  const isDark = !document.documentElement.classList.contains("light");
+  const isDark = useIsDark();
 
   const impactColor = {
     low: "bg-muted text-muted-foreground",

@@ -1,5 +1,7 @@
 import {
   Activity,
+  Bell,
+  Calculator,
   AlignCenter,
   ArrowDownRight,
   ArrowRight,
@@ -20,6 +22,7 @@ import {
   Maximize2,
   Minus,
   MoveUpRight,
+  Moon,
   MoveVertical,
   Newspaper,
   Pencil,
@@ -30,6 +33,7 @@ import {
   Spline,
   Square,
   Star,
+  Sun,
   Trash2,
   TrendingUp,
   Triangle,
@@ -50,6 +54,27 @@ import {
 import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
 import { isHlMarketData } from "../../hyperliquid/ui/mode.ts";
 import { LayoutPicker } from "./MultiChart.tsx";
+import { AccountMenu } from "./AccountMenu.tsx";
+import { useThemeStore } from "../../lib/theme.ts";
+
+export type RightPanelKey = "order" | "dom" | "watchlist" | "news" | "tv-analysis" | "alerts" | "calc";
+
+function ThemeToggle() {
+  const theme = useThemeStore((s) => s.theme);
+  const toggle = useThemeStore((s) => s.toggleTheme);
+  const Icon = theme === "dark" ? Sun : Moon;
+  const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+  return (
+    <button
+      onClick={toggle}
+      title={label}
+      aria-label={label}
+      className="px-1.5 py-1 rounded text-muted-foreground hover:bg-secondary hover:text-foreground"
+    >
+      <Icon className="h-3.5 w-3.5" />
+    </button>
+  );
+}
 import type { ChartLayout } from "./useChartLayout.ts";
 import { ReplayHUD } from "./ReplayHUD.tsx";
 import { getPipDigits } from "./utils.ts";
@@ -78,7 +103,7 @@ export interface ChartToolbarProps {
   drawings: DrawingLine[];
   onClearDrawings: () => void;
   rightPanel: string;
-  onRightPanel: (p: "order" | "dom" | "watchlist" | "news" | "tv-analysis") => void;
+  onRightPanel: (p: RightPanelKey) => void;
   showRightPanel: boolean;
   onToggleRightPanel: () => void;
   tick?: { bid: number; ask: number; timestamp: number };
@@ -442,7 +467,21 @@ export function ChartToolbar({
             onClick={() => onRightPanel("tv-analysis")}
           />
         )}
+        <ToolButton
+          icon={Bell}
+          tooltip="Price Alerts"
+          active={showRightPanel && rightPanel === "alerts"}
+          onClick={() => onRightPanel("alerts")}
+        />
+        <ToolButton
+          icon={Calculator}
+          tooltip="Position Size Calculator"
+          active={showRightPanel && rightPanel === "calc"}
+          onClick={() => onRightPanel("calc")}
+        />
         <div className="h-4 border-l border-border mx-1" />
+        <ThemeToggle />
+        <AccountMenu />
         <button
           onClick={onToggleRightPanel}
           className="px-1.5 py-1 rounded hover:bg-secondary text-muted-foreground"

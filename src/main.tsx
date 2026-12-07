@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { safeSession } from "./lib/safe-storage.ts";
+import { initTheme } from "./lib/theme.ts";
 import { Root } from "./Root.tsx";
 import "./styles/global.css";
 import "./styles/app.css";
@@ -43,6 +44,8 @@ function handleChunkLoadError(event: ErrorEvent | PromiseRejectionEvent) {
 
 window.addEventListener("error", handleChunkLoadError);
 window.addEventListener("unhandledrejection", handleChunkLoadError);
+
+initTheme();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

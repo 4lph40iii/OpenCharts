@@ -10,7 +10,9 @@ import { useTradingStore } from "../services/store.tsx";
 import { useTerminal } from "../terminal/use-terminal.ts";
 import { BottomPanel } from "./trading/BottomPanel.tsx";
 import { ChartPanel } from "./trading/ChartPanel.tsx";
-import { ChartToolbar } from "./trading/ChartToolbar.tsx";
+import { ChartToolbar, type RightPanelKey } from "./trading/ChartToolbar.tsx";
+import { AlertsPanel } from "./trading/AlertsPanel.tsx";
+import { PositionSizePanel } from "./trading/PositionSizePanel.tsx";
 import { REPLAY_ENABLED } from "./trading/constants.ts";
 import { DOMPanel } from "./trading/DOMPanel.tsx";
 import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
@@ -98,9 +100,7 @@ export function TradingPage() {
   const [bottomTab, setBottomTab] = useState<
     "positions" | "orders" | "history" | "journal" | "calendar" | "news"
   >("positions");
-  const [rightPanel, setRightPanel] = useState<
-    "order" | "dom" | "watchlist" | "news" | "tv-analysis"
-  >("order");
+  const [rightPanel, setRightPanel] = useState<RightPanelKey>("order");
   const [showRightPanel, setShowRightPanel] = useState(true);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
 
@@ -317,6 +317,24 @@ export function TradingPage() {
               />
             )}
             {rightPanel === "dom" && <DOMPanel symbol={selectedSymbol} tick={tick} />}
+            {rightPanel === "alerts" && (
+              <AlertsPanel
+                symbols={symbols}
+                ticks={ticks}
+                selectedSymbol={selectedSymbol}
+                onSelect={setSelectedSymbol}
+              />
+            )}
+            {rightPanel === "calc" && (
+              <PositionSizePanel
+                key={selectedSymbol}
+                symbol={selectedSymbol}
+                symbolInfo={symbolInfo}
+                tick={tick}
+                equity={account?.equity ?? account?.balance ?? 0}
+                onOpenOrderPanel={() => setRightPanel("order")}
+              />
+            )}
             {rightPanel === "watchlist" && (
               <WatchlistPanel
                 symbols={symbols}

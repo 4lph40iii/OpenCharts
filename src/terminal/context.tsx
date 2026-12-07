@@ -23,6 +23,7 @@ import type { IndicatorType } from "../lib/indicators.ts";
 import type { CreateJournalEntryInput, UpdateJournalEntryInput } from "../services/api/journal.ts";
 import { api } from "../services/api.ts";
 import { startAutoJournal } from "../services/journal/autoJournal.ts";
+import { startAlertWatcher } from "../services/alerts/priceAlerts.ts";
 import { isHyperliquidMode } from "../hyperliquid/ui/mode.ts";
 import {
   useCancelOrder,
@@ -49,6 +50,7 @@ import {
 import { useReplayChartData } from "../pages/trading/useReplayChartData.ts";
 import { useReplayPlayback } from "../pages/trading/useReplayPlayback.ts";
 import { getPipDigits } from "../pages/trading/utils.ts";
+import { useIsDark } from "../lib/theme.ts";
 
 /**
  * Shared terminal state.
@@ -327,6 +329,8 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
       void queryClient.invalidateQueries({ queryKey: ["journal"] });
     });
   }, [queryClient]);
+  // Saved price alerts watch every live tick, whatever is on the chart.
+  useEffect(() => startAlertWatcher(), []);
   const createJournalMutation = useCreateJournalEntry();
   const updateJournalMutation = useUpdateJournalEntry();
   const deleteJournalMutation = useDeleteJournalEntry();
@@ -431,10 +435,7 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
     () => getPipDigits(symbolInfo, selectedSymbol),
     [symbolInfo, selectedSymbol],
   );
-  const isDark =
-    typeof document === "undefined"
-      ? true
-      : !document.documentElement.classList.contains("light");
+  const isDark = useIsDark();
 
   const value: TerminalContextValue = {
     selectedSymbol,

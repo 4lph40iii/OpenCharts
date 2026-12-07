@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Minus,
   Plus,
@@ -16,6 +16,7 @@ import { Button } from "../../components/ui/button.tsx";
 import { DisconnectedTradingBanner } from "../../components/ConnectionIndicator.tsx";
 import type { PlaceOrderInput } from "../../services/schemas.ts";
 import { toast } from "../../services/toast.ts";
+import { consumeOrderDraft, pendingOrderDraft } from "../../services/orderDraft.ts";
 import { formatCurrency, formatNumber, cn } from "../../lib/utils.ts";
 
 import type { ConfirmOrderState } from "../../terminal/use-terminal.ts";
@@ -65,6 +66,9 @@ export function OrderPanel(props: OrderPanelProps) {
   return <GenericOrderPanel {...props} />;
 }
 
+/** Matches the paper engine's limit; per-coin markets need more than 1000 units. */
+const MAX_TICKET_QUANTITY = 1_000_000;
+
 function GenericOrderPanel({
   symbol,
   symbolInfo,
@@ -80,9 +84,19 @@ function GenericOrderPanel({
   onOrderSuccess,
 }: OrderPanelProps) {
   const isDemo = useAuthStore((s) => s.isDemo);
-  const [side, setSide] = useState<"BUY" | "SELL">("BUY");
-  const [orderType, setOrderType] = useState<"MARKET" | "LIMIT" | "STOP">("MARKET");
+  // A size handed over by the position-size calculator. The calculator shares
+  // this panel slot, so the ticket mounts right after the hand-off: read it
+  // once, as the initial state.
+  const [draft] = useState(() => pendingOrderDraft(symbol));
+  useEffect(() => {
+    if (draft) consumeOrderDraft(draft.seq);
+  }, [draft]);
+  const [side, setSide] = useState<"BUY" | "SELL">(draft?.side ?? "BUY");
+  const [orderType, setOrderType] = useState<"MARKET" | "LIMIT" | "STOP">(
+    draft?.price != null ? "LIMIT" : "MARKET",
+  );
   const [quantity, setQuantity] = useState(() => {
+    if (draft) return String(draft.quantity);
     const prefs = readTraderPrefs();
     const raw = prefs.defaultQty;
     if (raw) {
@@ -91,10 +105,10 @@ function GenericOrderPanel({
     }
     return "0.1";
   });
-  const [price, setPrice] = useState("");
+  const [price, setPrice] = useState(draft?.price != null ? String(draft.price) : "");
   const [stopPrice, setStopPrice] = useState("");
-  const [takeProfit, setTakeProfit] = useState("");
-  const [stopLoss, setStopLoss] = useState("");
+  const [takeProfit, setTakeProfit] = useState(draft?.takeProfit != null ? String(draft.takeProfit) : "");
+  const [stopLoss, setStopLoss] = useState(draft?.stopLoss != null ? String(draft.stopLoss) : "");
 
   const placeOrder = usePlaceOrder();
 
@@ -112,8 +126,8 @@ function GenericOrderPanel({
       toast.warning("Invalid Quantity", "Quantity must be a positive number");
       return;
     }
-    if (qty > 1000) {
-      toast.warning("Invalid Quantity", "Maximum quantity is 1000 lots");
+    if (qty > MAX_TICKET_QUANTITY) {
+      toast.warning("Invalid Quantity", `Maximum quantity is ${MAX_TICKET_QUANTITY.toLocaleString()}`);
       return;
     }
     if (orderType === "LIMIT" && (!price || isNaN(parseFloat(price)) || parseFloat(price) <= 0)) {
@@ -284,7 +298,7 @@ function GenericOrderPanel({
         {/* Quantity */}
         <div>
           <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
-            Volume (lots)
+            {symbolInfo && symbolInfo.contractSize !== 1 ? "Volume (lots)" : "Quantity (units)"}
           </label>
           <div className="flex items-center gap-1 mt-1">
             <button

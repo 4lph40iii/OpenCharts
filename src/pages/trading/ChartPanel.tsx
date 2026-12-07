@@ -68,6 +68,11 @@ import { useChallengeLevels } from "./useChallengeLevels.ts";
 import { useIndicators } from "./useIndicators.ts";
 import { useNewsOverlay } from "./useNewsOverlay.ts";
 import { useSlTpDrag } from "./useSlTpDrag.ts";
+import { VolumeProfileStudy } from "../../lib/chart-plugins/studies/volumeProfile.ts";
+import { SessionsStudy } from "../../lib/chart-plugins/studies/sessions.ts";
+import { KeyLevelsStudy } from "../../lib/chart-plugins/studies/keyLevels.ts";
+import type { StudyContext } from "../../lib/chart-plugins/studies/base.ts";
+import type { Bar } from "../../lib/studies/bars.ts";
 import {
   formatCountdown,
   getCandleBucketTime,
@@ -288,6 +293,18 @@ interface PluginBuildCtx {
   isDark: boolean;
   timeframe: Timeframe;
   symbolCategory?: string;
+  getVolumeSeries?: () => ISeriesApi<"Histogram"> | null;
+  loadCandles?: (timeframe: string, limit: number) => Promise<Bar[]>;
+}
+
+function studyCtx(ctx: PluginBuildCtx): StudyContext {
+  return {
+    isDark: ctx.isDark,
+    barSeconds: (TF_INTERVAL_MS[ctx.timeframe] ?? 60_000) / 1000,
+    symbolCategory: ctx.symbolCategory,
+    getVolumeSeries: ctx.getVolumeSeries,
+    loadCandles: ctx.loadCandles,
+  };
 }
 
 const EQUITY_CATEGORY = /stock|equit|share|etf|index|indices/i;
@@ -314,6 +331,9 @@ const PLUGIN_FACTORIES: Record<string, (ctx: PluginBuildCtx) => ISeriesPrimitive
   bands: () => new BandsIndicator(),
   tooltip: () => new TooltipPrimitive({}),
   "delta-tooltip": () => new DeltaTooltipPrimitive({}),
+  "volume-profile": (ctx) => new VolumeProfileStudy(studyCtx(ctx)),
+  killzones: (ctx) => new SessionsStudy(studyCtx(ctx)),
+  "key-levels": (ctx) => new KeyLevelsStudy(studyCtx(ctx)),
 };
 
 function buildPlugin(id: string, ctx: PluginBuildCtx): ISeriesPrimitive<Time> | null {
@@ -1927,10 +1947,20 @@ export function ChartPanel({
     const series = candleSeriesRef.current;
     detachPlugins(series, chartPluginsRef.current);
     chartPluginsRef.current = [];
+    const symbol = selectedSymbol;
     attachPlugins(
       series,
       activePlugins,
-      { isDark, timeframe, symbolCategory },
+      {
+        isDark,
+        timeframe,
+        symbolCategory,
+        getVolumeSeries: () => volumeSeriesRef.current,
+        loadCandles: (tf, limit) =>
+          api.getCandles(symbol, tf, limit).then((rows) =>
+            rows.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume })),
+          ),
+      },
       chartPluginsRef.current,
     );
   }, [activePlugins, isDark, selectedSymbol, timeframe, symbolCategory]);

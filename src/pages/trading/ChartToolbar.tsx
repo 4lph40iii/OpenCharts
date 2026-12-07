@@ -8,10 +8,12 @@ import {
   ArrowUpDown,
   ArrowUpRight,
   BarChart3,
+  BarChartHorizontal,
   CalendarDays,
   ChevronDown,
   Circle,
   Clock,
+  Clock3,
   Crosshair,
   Equal,
   Info,
@@ -27,6 +29,7 @@ import {
   Newspaper,
   Pencil,
   Repeat,
+  Rows3,
   Ruler,
   Search,
   SlidersHorizontal,
@@ -55,6 +58,7 @@ import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
 import { isLiveMarketData } from "../../hyperliquid/ui/mode.ts";
 import { LayoutPicker } from "./MultiChart.tsx";
 import { AccountMenu } from "./AccountMenu.tsx";
+import { StudyOptions } from "./StudyOptions.tsx";
 import { useThemeStore } from "../../lib/theme.ts";
 
 export type RightPanelKey = "order" | "dom" | "watchlist" | "news" | "tv-analysis" | "alerts" | "calc";
@@ -526,6 +530,9 @@ const CHART_PLUGIN_ITEMS = [
   { id: "bands", icon: AlignCenter, label: "Bands Indicator" },
   { id: "tooltip", icon: Info, label: "OHLCV Tooltip" },
   { id: "delta-tooltip", icon: Activity, label: "Delta Tooltip" },
+  { id: "volume-profile", icon: BarChartHorizontal, label: "Volume / TPO Profile" },
+  { id: "killzones", icon: Clock3, label: "Sessions & Killzones" },
+  { id: "key-levels", icon: Rows3, label: "Day / Week / Month Levels" },
 ] satisfies Array<{ id: string; icon: LucideIcon; label: string }>;
 
 function PluginsDropdown({
@@ -570,22 +577,24 @@ function PluginsDropdown({
       </button>
 
       {open && (
-        <div className="absolute top-full left-0 z-50 mt-1 bg-card border border-border rounded-lg shadow-xl py-1 min-w-[190px]">
+        <div className="absolute top-full left-0 z-50 mt-1 bg-card border border-border rounded-lg shadow-xl py-1 min-w-[230px] max-h-[70vh] overflow-y-auto">
           {CHART_PLUGIN_ITEMS.map(({ id, icon: Icon, label }) => {
             const isOn = activePlugins.includes(id);
             return (
-              <button
-                key={id}
-                onClick={() => onTogglePlugin(id)}
-                className={cn(
-                  "w-full flex items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-secondary text-left",
-                  isOn && "bg-secondary text-primary",
-                )}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span className="flex-1">{label}</span>
-                {isOn && <span className="text-[10px] text-primary font-medium">ON</span>}
-              </button>
+              <div key={id}>
+                <button
+                  onClick={() => onTogglePlugin(id)}
+                  className={cn(
+                    "w-full flex items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-secondary text-left",
+                    isOn && "bg-secondary text-primary",
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="flex-1">{label}</span>
+                  {isOn && <span className="text-[10px] text-primary font-medium">ON</span>}
+                </button>
+                {isOn && <StudyOptions id={id} />}
+              </div>
             );
           })}
         </div>
@@ -700,7 +709,7 @@ function DrawingToolsDropdown({
       </button>
 
       {open && (
-        <div className="absolute top-full left-0 z-50 mt-1 bg-card border border-border rounded-lg shadow-xl py-1 min-w-[190px]">
+        <div className="absolute top-full left-0 z-50 mt-1 bg-card border border-border rounded-lg shadow-xl py-1 min-w-[230px] max-h-[70vh] overflow-y-auto">
           {DRAWING_TOOLS.map(({ tool, icon: Icon, label, shortcut }) => (
             <button
               key={tool}

@@ -71,6 +71,11 @@ import { useSlTpDrag } from "./useSlTpDrag.ts";
 import { VolumeProfileStudy } from "../../lib/chart-plugins/studies/volumeProfile.ts";
 import { SessionsStudy } from "../../lib/chart-plugins/studies/sessions.ts";
 import { KeyLevelsStudy } from "../../lib/chart-plugins/studies/keyLevels.ts";
+import { TrendSignalsStudy } from "../../lib/chart-plugins/studies/trendSignals.ts";
+import { RangeFilterStudy } from "../../lib/chart-plugins/studies/rangeFilter.ts";
+import { RsiDivergenceStudy } from "../../lib/chart-plugins/studies/rsiDivergence.ts";
+import { AnchoredVwapStudy } from "../../lib/chart-plugins/studies/avwap.ts";
+import { HtfCandlesStudy } from "../../lib/chart-plugins/studies/htfCandles.ts";
 import type { StudyContext } from "../../lib/chart-plugins/studies/base.ts";
 import type { Bar } from "../../lib/studies/bars.ts";
 import {
@@ -293,6 +298,7 @@ interface PluginBuildCtx {
   isDark: boolean;
   timeframe: Timeframe;
   symbolCategory?: string;
+  symbol?: string;
   getVolumeSeries?: () => ISeriesApi<"Histogram"> | null;
   loadCandles?: (timeframe: string, limit: number) => Promise<Bar[]>;
 }
@@ -302,6 +308,7 @@ function studyCtx(ctx: PluginBuildCtx): StudyContext {
     isDark: ctx.isDark,
     barSeconds: (TF_INTERVAL_MS[ctx.timeframe] ?? 60_000) / 1000,
     symbolCategory: ctx.symbolCategory,
+    symbol: ctx.symbol,
     getVolumeSeries: ctx.getVolumeSeries,
     loadCandles: ctx.loadCandles,
   };
@@ -334,6 +341,11 @@ const PLUGIN_FACTORIES: Record<string, (ctx: PluginBuildCtx) => ISeriesPrimitive
   "volume-profile": (ctx) => new VolumeProfileStudy(studyCtx(ctx)),
   killzones: (ctx) => new SessionsStudy(studyCtx(ctx)),
   "key-levels": (ctx) => new KeyLevelsStudy(studyCtx(ctx)),
+  "trend-signals": (ctx) => new TrendSignalsStudy(studyCtx(ctx)),
+  "range-filter": (ctx) => new RangeFilterStudy(studyCtx(ctx)),
+  "rsi-divergence": (ctx) => new RsiDivergenceStudy(studyCtx(ctx)),
+  avwap: (ctx) => new AnchoredVwapStudy(studyCtx(ctx)),
+  "htf-candles": (ctx) => new HtfCandlesStudy(studyCtx(ctx)),
 };
 
 function buildPlugin(id: string, ctx: PluginBuildCtx): ISeriesPrimitive<Time> | null {
@@ -1955,6 +1967,7 @@ export function ChartPanel({
         isDark,
         timeframe,
         symbolCategory,
+        symbol,
         getVolumeSeries: () => volumeSeriesRef.current,
         loadCandles: (tf, limit) =>
           api.getCandles(symbol, tf, limit).then((rows) =>

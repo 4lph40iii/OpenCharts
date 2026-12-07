@@ -14,6 +14,7 @@ import {
   type IndicatorType,
 } from "../../lib/indicators.ts";
 import { toIndicatorCandles } from "./utils.ts";
+import { rsiLevels, smaOf } from "../../lib/studies/signals.ts";
 import { CHART_COLORS } from "./constants.ts";
 
 export function useIndicators(
@@ -92,6 +93,26 @@ export function useIndicators(
           });
           refLow.setData(data.map((p) => ({ time: p.time as Time, value: 30 })));
           indicatorSeriesRef.current.set("RSI-30", refLow);
+          // Slow line (9-bar average of RSI) and support/resistance found on the RSI itself.
+          const values = data.map((p) => p.value);
+          const slow = smaOf(values, 9);
+          const slowS = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1, priceScaleId: "rsi" });
+          slowS.setData(
+            data
+              .map((p, i) => ({ time: p.time as Time, value: slow[i]! }))
+              .filter((p) => Number.isFinite(p.value)),
+          );
+          indicatorSeriesRef.current.set("RSI-slow", slowS);
+          for (const level of rsiLevels(values)) {
+            s.createPriceLine({
+              price: level,
+              color: "rgba(56,189,248,0.6)",
+              lineWidth: 1,
+              lineStyle: LineStyle.Dotted,
+              axisLabelVisible: true,
+              title: "RSI S/R",
+            });
+          }
           break;
         }
         case "MACD": {
@@ -198,7 +219,39 @@ export function useIndicators(
         }
       }
     }
+    layoutOscillators(chart, activeIndicators);
     // chartRef/candleSeriesRef are stable refs; colors derived from isDark dep.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndicators, chartData, isDark]);
+}
+
+const OSCILLATOR_SCALE: Partial<Record<IndicatorType, string>> = {
+  RSI: "rsi",
+  MACD: "macd",
+  ATR: "atr",
+  STOCH: "stoch",
+};
+
+/** Bottom of the price area left to the volume histogram (its scale starts at 0.85). */
+const VOLUME_BAND = 0.16;
+
+/**
+ * Give each oscillator its own band between the candles and the volume,
+ * instead of drawing it over the candles, and shrink the price area to fit.
+ */
+export function layoutOscillators(chart: IChartApi, active: readonly IndicatorType[]): void {
+  const ids = [...new Set(active.map((t) => OSCILLATOR_SCALE[t]).filter((x): x is string => !!x))];
+  const total = ids.length ? Math.min(0.5, 0.2 + 0.12 * (ids.length - 1)) : 0;
+  try {
+    chart.priceScale("right").applyOptions({ scaleMargins: { top: 0.06, bottom: VOLUME_BAND + 0.02 + total } });
+    const h = total / Math.max(1, ids.length);
+    ids.forEach((id, k) => {
+      const top = 1 - VOLUME_BAND - total + k * h;
+      chart.priceScale(id).applyOptions({
+        scaleMargins: { top: top + 0.01, bottom: Math.max(0, 1 - (top + h) + 0.01) },
+      });
+    });
+  } catch {
+    /* chart torn down */
+  }
 }

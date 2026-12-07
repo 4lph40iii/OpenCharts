@@ -1,5 +1,6 @@
 import {
   Activity,
+  Anchor,
   Bell,
   Calculator,
   AlignCenter,
@@ -10,12 +11,14 @@ import {
   BarChart3,
   BarChartHorizontal,
   CalendarDays,
+  CandlestickChart,
   ChevronDown,
   Circle,
   Clock,
   Clock3,
   Crosshair,
   Equal,
+  GitCompareArrows,
   Info,
   Layers,
   Layers3,
@@ -41,6 +44,7 @@ import {
   TrendingUp,
   Triangle,
   Type,
+  Waves,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -533,6 +537,11 @@ const CHART_PLUGIN_ITEMS = [
   { id: "volume-profile", icon: BarChartHorizontal, label: "Volume / TPO Profile" },
   { id: "killzones", icon: Clock3, label: "Sessions & Killzones" },
   { id: "key-levels", icon: Rows3, label: "Day / Week / Month Levels" },
+  { id: "trend-signals", icon: TrendingUp, label: "Trend + EMA Rejection Signals" },
+  { id: "range-filter", icon: Waves, label: "Range Filter Signals" },
+  { id: "rsi-divergence", icon: GitCompareArrows, label: "RSI Divergence" },
+  { id: "avwap", icon: Anchor, label: "Anchored VWAP + Bands" },
+  { id: "htf-candles", icon: CandlestickChart, label: "Higher-Timeframe Candles" },
 ] satisfies Array<{ id: string; icon: LucideIcon; label: string }>;
 
 function PluginsDropdown({

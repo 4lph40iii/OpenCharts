@@ -85,5 +85,65 @@ export function StudyOptions({ id }: { id: string }) {
       </div>
     );
   }
+  const num = (label: string, value: number, min: number, max: number, step: number, set: (v: number) => void) => (
+    <label key={label} className="flex items-center gap-1 text-muted-foreground">
+      {label}
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => {
+          const v = Number(e.target.value);
+          if (Number.isFinite(v)) set(Math.min(max, Math.max(min, v)));
+        }}
+        className="w-12 h-5 text-[10px] px-1"
+      />
+    </label>
+  );
+  if (id === "trend-signals") {
+    const t = settings.trend;
+    return (
+      <div className="px-3 pb-2 pl-9 flex flex-wrap items-center gap-1.5 text-[10px]" onClick={(e) => e.stopPropagation()}>
+        {num("EMA", t.emaPeriod, 2, 400, 1, (v) => update("trend", { emaPeriod: v }))}
+        {num("ST len", t.stPeriod, 2, 100, 1, (v) => update("trend", { stPeriod: v }))}
+        {num("ST ×", t.stMult, 0.5, 10, 0.5, (v) => update("trend", { stMult: v }))}
+        {chip(t.showLines, "Lines", () => update("trend", { showLines: !t.showLines }))}
+      </div>
+    );
+  }
+  if (id === "range-filter") {
+    const r = settings.range;
+    return (
+      <div className="px-3 pb-2 pl-9 flex flex-wrap items-center gap-1.5 text-[10px]" onClick={(e) => e.stopPropagation()}>
+        {num("Length", r.period, 5, 500, 1, (v) => update("range", { period: v }))}
+        {num("Range ×", r.mult, 0.5, 10, 0.1, (v) => update("range", { mult: v }))}
+        {num("Max run ATR", r.maxRunAtr, 0.2, 20, 0.1, (v) => update("range", { maxRunAtr: v }))}
+      </div>
+    );
+  }
+  if (id === "avwap") {
+    const a = settings.avwap;
+    return (
+      <div className="px-3 pb-2 pl-9 flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        {chip(a.picking, a.picking ? "Click a candle…" : "Set anchor", () => update("avwap", { picking: !a.picking }))}
+        {chip(false, "Today's open", () => update("avwap", { anchors: {}, picking: false }))}
+        {chip(a.band1, "±1σ", () => update("avwap", { band1: !a.band1 }))}
+        {chip(a.band2, "±2σ", () => update("avwap", { band2: !a.band2 }))}
+      </div>
+    );
+  }
+  if (id === "htf-candles") {
+    const h = settings.htf;
+    return (
+      <div className="px-3 pb-2 pl-9 flex flex-wrap items-center gap-1 text-[10px]" onClick={(e) => e.stopPropagation()}>
+        {(["auto", "15m", "1h", "4h", "1d", "1w"] as const).map((tf) =>
+          chip(h.timeframe === tf, tf === "auto" ? "Auto" : tf, () => update("htf", { timeframe: tf })),
+        )}
+        {num("Count", h.count, 2, 12, 1, (v) => update("htf", { count: v }))}
+      </div>
+    );
+  }
   return null;
 }

@@ -19,6 +19,7 @@ export interface StudyContext {
   /** Seconds per bar. */
   barSeconds: number;
   symbolCategory?: string;
+  symbol?: string;
   /** The volume histogram, when the chart has one. */
   getVolumeSeries?: () => ISeriesApi<"Histogram"> | null;
   /** Bars of another timeframe for the same symbol (e.g. daily for key levels). */
@@ -220,4 +221,68 @@ export function drawTag(
 export function withAlpha(hex: string, alpha: number): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
+/** A buy (below the bar) or sell (above) marker with a short label. */
+export function drawSignal(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  side: "buy" | "sell",
+  label: string,
+  isDark: boolean,
+): void {
+  const color = side === "buy" ? "#16a34a" : "#dc2626";
+  const dir = side === "buy" ? 1 : -1;
+  const tip = y + dir * 4;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, tip);
+  ctx.lineTo(x - 5, tip + dir * 8);
+  ctx.lineTo(x + 5, tip + dir * 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.font = "bold 9px ui-sans-serif, system-ui, sans-serif";
+  const w = ctx.measureText(label).width + 6;
+  const ty = tip + dir * 15;
+  ctx.fillStyle = color;
+  ctx.fillRect(x - w / 2, ty - 6, w, 12);
+  ctx.fillStyle = "#fff";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  ctx.fillText(label, x, ty);
+  ctx.textAlign = "start";
+  void isDark;
+}
+
+/** Stroke a series with optional per-point colour, skipping gaps. */
+export function strokeSeries(
+  d: { ctx: CanvasRenderingContext2D; x: (i: number) => number | null; y: (p: number) => number | null },
+  values: readonly number[],
+  color: string | ((i: number) => string),
+  opts: { width?: number; dash?: number[]; from?: number } = {},
+): void {
+  const { ctx } = d;
+  ctx.lineWidth = opts.width ?? 1.5;
+  ctx.setLineDash(opts.dash ?? []);
+  let prev: { x: number; y: number; c: string } | null = null;
+  for (let i = opts.from ?? 0; i < values.length; i++) {
+    const v = values[i]!;
+    const x = d.x(i);
+    const y = Number.isFinite(v) ? d.y(v) : null;
+    if (x == null || y == null) {
+      prev = null;
+      continue;
+    }
+    const c = typeof color === "string" ? color : color(i);
+    if (prev) {
+      ctx.strokeStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    }
+    prev = { x, y, c };
+  }
+  ctx.setLineDash([]);
 }

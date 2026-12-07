@@ -13,8 +13,26 @@ import type { MarketRegistry } from "../types.ts";
  */
 export const HYPERLIQUID_ADAPTER_NAME = "hyperliquid";
 
+/** Live Hyperliquid prices traded on the in-browser paper engine (no wallet). */
+export const HL_PAPER_ADAPTER_NAME = "hyperliquid-paper";
+
+/** Real Hyperliquid trading (wallet, agent key, real orders). */
 export function isHyperliquidMode(): boolean {
   return hasAdapter() && getAdapter().name === HYPERLIQUID_ADAPTER_NAME;
+}
+
+/** Paper trading on live Hyperliquid prices. */
+export function isHlPaperMode(): boolean {
+  return hasAdapter() && getAdapter().name === HL_PAPER_ADAPTER_NAME;
+}
+
+/**
+ * Whether market data comes from Hyperliquid, in either real or paper mode.
+ * Market-data panels (watchlist, depth, market-hours notice) key off this;
+ * anything about wallets, real orders or leverage keys off isHyperliquidMode().
+ */
+export function isHlMarketData(): boolean {
+  return isHyperliquidMode() || isHlPaperMode();
 }
 
 /** The Hyperliquid trading gateway (with leverage controls), or null in other modes. */
@@ -26,14 +44,14 @@ export function getHlTrading(): HyperliquidTrading | null {
 
 /** The loaded market registry, or null outside Hyperliquid mode. */
 export function getHlRegistry(): MarketRegistry | null {
-  if (!isHyperliquidMode()) return null;
+  if (!isHlMarketData()) return null;
   const md = getAdapter().marketData as { registry?: MarketRegistry };
   return md.registry ?? null;
 }
 
 /** The REST info client used for market data, or null outside Hyperliquid mode. */
 export function getHlInfo(): InfoClient | null {
-  if (!isHyperliquidMode()) return null;
+  if (!isHlMarketData()) return null;
   const md = getAdapter().marketData as { info?: InfoClient };
   return md.info ?? null;
 }

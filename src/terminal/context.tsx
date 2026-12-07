@@ -22,6 +22,8 @@ import { safeStorage } from "../lib/safe-storage.ts";
 import type { IndicatorType } from "../lib/indicators.ts";
 import type { CreateJournalEntryInput, UpdateJournalEntryInput } from "../services/api/journal.ts";
 import { api } from "../services/api.ts";
+import { startAutoJournal } from "../services/journal/autoJournal.ts";
+import { isHyperliquidMode } from "../hyperliquid/ui/mode.ts";
 import {
   useCancelOrder,
   useCandles,
@@ -315,6 +317,15 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
   const chartOrders = chartPrefs.overlayPositionsOnChart ? orders : [];
 
   const { data: journalData, isLoading: journalLoading } = useJournalEntries(activeAccountId);
+
+  // Paper and demo trading: every close (manual, stop-loss, take-profit) lands
+  // in the journal by itself; the trader adds notes afterwards.
+  useEffect(() => {
+    if (isHyperliquidMode()) return;
+    return startAutoJournal(() => {
+      void queryClient.invalidateQueries({ queryKey: ["journal"] });
+    });
+  }, [queryClient]);
   const createJournalMutation = useCreateJournalEntry();
   const updateJournalMutation = useUpdateJournalEntry();
   const deleteJournalMutation = useDeleteJournalEntry();

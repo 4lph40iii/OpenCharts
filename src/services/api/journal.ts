@@ -16,6 +16,17 @@ export interface JournalEntry {
   tags: string[];
   notes: string;
   createdAt: string;
+  /** Lots / units traded. */
+  quantity?: number | null;
+  contractSize?: number | null;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+  openedAt?: string | null;
+  closedAt?: string | null;
+  /** How the trade ended: "manual", "stop-loss" or "take-profit". */
+  closeReason?: string | null;
+  /** True when the terminal logged it on close rather than the trader by hand. */
+  auto?: boolean;
 }
 
 export interface JournalEntriesResponse {
@@ -32,13 +43,25 @@ export interface CreateJournalEntryInput {
   exitPrice?: number;
   pnl?: number;
   emotion?: string;
+  setupType?: string;
   rating?: number;
   tags?: string[];
   notes?: string;
+  quantity?: number;
+  contractSize?: number;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+  openedAt?: string;
+  closedAt?: string;
+  closeReason?: string;
+  auto?: boolean;
+  /** Stable id so the same close is never logged twice. */
+  id?: string;
 }
 
 export interface UpdateJournalEntryInput {
   emotion?: string;
+  setupType?: string;
   rating?: number;
   tags?: string[];
   notes?: string;

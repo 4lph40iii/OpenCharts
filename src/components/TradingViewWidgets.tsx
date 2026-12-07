@@ -8,7 +8,7 @@
  * contextual reference — they are NOT the main chart.
  */
 import { useEffect, useRef, memo } from "react";
-import { isHyperliquidMode } from "../hyperliquid/ui/mode.ts";
+import { isHlMarketData } from "../hyperliquid/ui/mode.ts";
 
 /**
  * SECURITY: these widgets inject a third-party <script> (s3.tradingview.com)
@@ -18,7 +18,7 @@ import { isHyperliquidMode } from "../hyperliquid/ui/mode.ts";
  * ever created.
  */
 export function isTradingViewAllowed(): boolean {
-  return !isHyperliquidMode();
+  return !isHlMarketData();
 }
 
 // TradingView's async embed scripts restructure the DOM (e.g. create iframes,

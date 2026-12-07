@@ -3,7 +3,7 @@ import { Clock } from "lucide-react";
 import type { Symbol } from "../../services/schemas";
 import { useTradingStore } from "../../services/store.tsx";
 import { HlMarketNotice } from "../../hyperliquid/ui/HlMarketNotice.tsx";
-import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
+import { isHlMarketData } from "../../hyperliquid/ui/mode.ts";
 
 /**
  * How long after the last tick we consider the feed still live.
@@ -121,7 +121,7 @@ interface Props {
  * informational oracle/liquidity notice instead (never a trading block).
  */
 export function MarketClosedBanner({ symbolInfo }: Props) {
-  if (isHyperliquidMode()) return <HlMarketNotice category={symbolInfo?.category} />;
+  if (isHlMarketData()) return <HlMarketNotice category={symbolInfo?.category} />;
   return <ScheduleMarketClosedBanner symbolInfo={symbolInfo} />;
 }
 

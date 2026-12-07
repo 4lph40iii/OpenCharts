@@ -83,6 +83,17 @@ async function writeJSON(key: string, value: unknown): Promise<void> {
 const DRAW_KEY = (symbol: string) => `oc_drawings_${symbol}`;
 const JOURNAL_KEY = "oc_journal_entries";
 
+/**
+ * Journal writes are read-modify-write on one key. Run them one at a time, or
+ * two closes on the same tick each read the old list and one entry is lost.
+ */
+let journalQueue: Promise<unknown> = Promise.resolve();
+function serializeJournal<T>(task: () => Promise<T>): Promise<T> {
+  const run = journalQueue.then(task, task);
+  journalQueue = run.catch(() => undefined);
+  return run;
+}
+
 const chartDrawings = {
   list: async (symbol: string): Promise<DrawingLine[]> => {
     const list = await readJSON<DrawingLine[]>(DRAW_KEY(symbol), []);
@@ -283,9 +294,9 @@ export const api = {
     if (opts?.limit != null && opts.limit > 0) entries = entries.slice(0, opts.limit);
     return { entries, total };
   },
-  createJournalEntry: async (data: CreateJournalEntryInput): Promise<JournalEntry> => {
+  createJournalEntry: (data: CreateJournalEntryInput): Promise<JournalEntry> => serializeJournal(async () => {
     const entry: JournalEntry = {
-      id: uid(),
+      id: data.id ?? uid(),
       accountId: data.accountId,
       positionId: data.positionId ?? null,
       symbolName: data.symbolName ?? null,
@@ -294,20 +305,31 @@ export const api = {
       exitPrice: data.exitPrice ?? null,
       pnl: data.pnl ?? null,
       emotion: data.emotion ?? null,
-      setupType: null,
+      setupType: data.setupType ?? null,
       rating: data.rating ?? null,
       tags: data.tags ?? [],
       notes: data.notes ?? "",
-      createdAt: new Date().toISOString(),
+      createdAt: data.closedAt ?? new Date().toISOString(),
+      quantity: data.quantity ?? null,
+      contractSize: data.contractSize ?? null,
+      stopLoss: data.stopLoss ?? null,
+      takeProfit: data.takeProfit ?? null,
+      openedAt: data.openedAt ?? null,
+      closedAt: data.closedAt ?? null,
+      closeReason: data.closeReason ?? null,
+      auto: data.auto ?? false,
     };
     const all = await readJSON<JournalEntry[]>(JOURNAL_KEY, []);
-    await writeJSON(JOURNAL_KEY, [entry, ...(Array.isArray(all) ? all : [])]);
+    const list = Array.isArray(all) ? all : [];
+    // Auto-logged closes carry a stable id: never record the same one twice.
+    if (data.id && list.some((e) => e.id === data.id)) return list.find((e) => e.id === data.id)!;
+    await writeJSON(JOURNAL_KEY, [entry, ...list]);
     return entry;
-  },
-  updateJournalEntry: async (
+  }),
+  updateJournalEntry: (
     id: string,
     data: UpdateJournalEntryInput,
-  ): Promise<JournalEntry | null> => {
+  ): Promise<JournalEntry | null> => serializeJournal(async () => {
     const all = await readJSON<JournalEntry[]>(JOURNAL_KEY, []);
     const list = Array.isArray(all) ? [...all] : [];
     const idx = list.findIndex((e) => e.id === id);
@@ -315,6 +337,7 @@ export const api = {
     const updated: JournalEntry = {
       ...list[idx]!,
       ...(data.emotion !== undefined ? { emotion: data.emotion } : {}),
+      ...(data.setupType !== undefined ? { setupType: data.setupType } : {}),
       ...(data.rating !== undefined ? { rating: data.rating } : {}),
       ...(data.tags !== undefined ? { tags: data.tags } : {}),
       ...(data.notes !== undefined ? { notes: data.notes } : {}),
@@ -322,8 +345,8 @@ export const api = {
     list[idx] = updated;
     await writeJSON(JOURNAL_KEY, list);
     return updated;
-  },
-  deleteJournalEntry: async (id: string) => {
+  }),
+  deleteJournalEntry: (id: string) => serializeJournal(async () => {
     const all = await readJSON<JournalEntry[]>(JOURNAL_KEY, []);
     const list = Array.isArray(all) ? all : [];
     await writeJSON(
@@ -331,7 +354,7 @@ export const api = {
       list.filter((e) => e.id !== id),
     );
     return { success: true };
-  },
+  }),
 
   // ── Session replay ──
   // Built on top of `marketData.getCandles`, so replay works against any

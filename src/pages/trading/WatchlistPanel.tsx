@@ -4,7 +4,7 @@ import { usePlaceOrder } from "../../services/queries.ts";
 import { formatNumber, cn } from "../../lib/utils.ts";
 import { toast } from "../../services/toast.ts";
 import { safeStorage } from "../../lib/safe-storage.ts";
-import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
+import { isHlMarketData } from "../../hyperliquid/ui/mode.ts";
 
 // The Hyperliquid watchlist (categories, search, windowing, risk badges) is
 // loaded on demand so it never reaches the default demo bundle.
@@ -31,7 +31,7 @@ export interface WatchlistPanelProps {
 
 /** The instrument list: the Hyperliquid variant when that adapter is installed, else the generic one. */
 export function WatchlistPanel(props: WatchlistPanelProps) {
-  if (isHyperliquidMode()) {
+  if (isHlMarketData()) {
     return (
       <Suspense fallback={null}>
         <HlWatchlist {...props} />

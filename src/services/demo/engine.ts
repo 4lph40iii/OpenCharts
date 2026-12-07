@@ -14,8 +14,8 @@ import { getDemoSymbol } from "./instruments.ts";
  *                 market price that triggered them, i.e. with slippage).
  *
  * Positions are marked to market on every tick and stop-loss / take-profit are
- * evaluated there. State is ephemeral (memory only) — a refresh starts a fresh
- * session.
+ * evaluated there. State lives in memory; `enablePersistence()` mirrors it
+ * to a storage key so a paper account survives reloads.
  */
 
 const STARTING_BALANCE = 100_000;
@@ -51,11 +51,42 @@ const account: Account = {
   template: { name: "Demo Account", startingBalance: STARTING_BALANCE, instrumentType: "CRYPTO" },
 };
 
+// ── Instruments ─────────────────────────────────────────────────────────────
+
+/**
+ * How the engine looks up an instrument's spec (tick size, contract size,
+ * leverage). Defaults to the bundled demo symbols; a live-data adapter swaps
+ * in its own so the engine can paper-trade any market that feed carries.
+ */
+let resolveSymbol: (name: string) => Symbol | undefined = getDemoSymbol;
+
+export function setSymbolResolver(resolver: (name: string) => Symbol | undefined): void {
+  resolveSymbol = resolver;
+}
+
+function specOf(name: string): Symbol | undefined {
+  return resolveSymbol(name);
+}
+
+function leverageOf(name: string): number {
+  const max = specOf(name)?.maxLeverage;
+  return Number.isFinite(max) && (max as number) >= 1 ? Math.min(DEFAULT_LEVERAGE, max as number) : DEFAULT_LEVERAGE;
+}
+
 const positions: Position[] = [];
 const orders: Order[] = [];
 const closed: ClosedPosition[] = [];
 const fills: Fill[] = [];
 const lastPrice = new Map<string, number>();
+/** Latest bid/ask where the feed provides them; fills cross the spread. */
+const lastQuote = new Map<string, { bid: number; ask: number }>();
+
+/** Price a market order or close pays: the ask to buy, the bid to sell; the mid without a quote. */
+function executionPrice(symbol: string, side: "BUY" | "SELL", fallback: number): number {
+  const q = lastQuote.get(symbol);
+  if (!q) return fallback;
+  return side === "BUY" ? q.ask : q.bid;
+}
 
 // ── Numeric helpers ───────────────────────────────────────────────────────
 
@@ -117,7 +148,7 @@ export function getClosedPositionsSummary(): {
 // ── Validation ────────────────────────────────────────────────────────────
 
 function requireSymbol(name: string): Symbol {
-  const symbol = getDemoSymbol(name);
+  const symbol = specOf(name);
   if (!symbol) throw new EngineError("UNKNOWN_SYMBOL", `Unknown symbol: ${name}`);
   return symbol;
 }
@@ -189,16 +220,16 @@ function validateProtection(
 // ── Account maths ─────────────────────────────────────────────────────────
 
 function notional(symbol: string, qty: number, price: number): number {
-  const contractSize = getDemoSymbol(symbol)?.contractSize ?? 1;
+  const contractSize = specOf(symbol)?.contractSize ?? 1;
   return price * qty * contractSize;
 }
 
 function marginFor(symbol: string, qty: number, price: number): number {
-  return notional(symbol, qty, price) / DEFAULT_LEVERAGE;
+  return notional(symbol, qty, price) / leverageOf(symbol);
 }
 
 function pnlOf(pos: Position, price: number): number {
-  const contractSize = getDemoSymbol(pos.symbolName)?.contractSize ?? 1;
+  const contractSize = pos.contractSize ?? specOf(pos.symbolName)?.contractSize ?? 1;
   const dir = pos.side === "LONG" ? 1 : -1;
   return (price - pos.entryPrice) * pos.quantity * contractSize * dir;
 }
@@ -234,6 +265,7 @@ function emitEquity(): void {
 function settle(): void {
   recomputeEquity();
   emitEquity();
+  notifyChanged();
 }
 
 // ── Positions ─────────────────────────────────────────────────────────────
@@ -257,7 +289,7 @@ function openPosition(
     currentPrice: price,
     unrealizedPnl: 0,
     margin: money(marginFor(symbol, qty, price)),
-    contractSize: getDemoSymbol(symbol)?.contractSize ?? 1,
+    contractSize: specOf(symbol)?.contractSize ?? 1,
     openedAt: new Date().toISOString(),
     takeProfit: tp ?? null,
     stopLoss: sl ?? null,
@@ -272,9 +304,15 @@ function openPosition(
   return pos;
 }
 
-function recordClose(pos: Position, qty: number, exitPrice: number, realized: number): void {
+function recordClose(
+  pos: Position,
+  qty: number,
+  exitPrice: number,
+  realized: number,
+  reason: CloseReason,
+): void {
   const now = new Date().toISOString();
-  closed.unshift({
+  const record: ClosedPosition = {
     id: uid(),
     accountId: account.id,
     symbolName: pos.symbolName,
@@ -288,7 +326,22 @@ function recordClose(pos: Position, qty: number, exitPrice: number, realized: nu
     openedAt: pos.openedAt,
     closedAt: now,
     isPartialClose: qty < pos.quantity,
-  });
+  };
+  closed.unshift(record);
+  const trade: ClosedTrade = {
+    ...record,
+    closeReason: reason,
+    stopLoss: pos.stopLoss ?? null,
+    takeProfit: pos.takeProfit ?? null,
+    contractSize: pos.contractSize ?? 1,
+  };
+  for (const listener of [...closeListeners]) {
+    try {
+      listener(trade);
+    } catch (err) {
+      console.error("[engine] trade-close listener threw", err);
+    }
+  }
   fills.unshift({
     id: uid(),
     orderId: pos.id,
@@ -307,11 +360,11 @@ function recordClose(pos: Position, qty: number, exitPrice: number, realized: nu
  * Close all or part of a position at `exitPrice`. Returns the realized P&L.
  * Does NOT settle — callers batch that so a burst of closes emits once.
  */
-function closeAt(pos: Position, qty: number, exitPrice: number): number {
+function closeAt(pos: Position, qty: number, exitPrice: number, reason: CloseReason = "manual"): number {
   const idx = positions.indexOf(pos);
   const realized = money(pnlOf({ ...pos, quantity: qty }, exitPrice));
   account.balance = money(account.balance + realized);
-  recordClose(pos, qty, exitPrice, realized);
+  recordClose(pos, qty, exitPrice, realized, reason);
 
   if (qty >= pos.quantity) {
     if (idx >= 0) positions.splice(idx, 1);
@@ -350,8 +403,8 @@ export function closePosition(positionId: string, quantity?: number): { success:
     qty = Math.min(quantity, pos.quantity);
   }
 
-  const price = lastPrice.get(pos.symbolName) ?? pos.currentPrice ?? pos.entryPrice;
-  closeAt(pos, qty, price);
+  const mid = lastPrice.get(pos.symbolName) ?? pos.currentPrice ?? pos.entryPrice;
+  closeAt(pos, qty, executionPrice(pos.symbolName, pos.side === "LONG" ? "SELL" : "BUY", mid));
   settle();
   return { success: true };
 }
@@ -359,8 +412,8 @@ export function closePosition(positionId: string, quantity?: number): { success:
 export function closeAllPositions(): { success: boolean } {
   if (positions.length === 0) return { success: true };
   for (const p of [...positions]) {
-    const price = lastPrice.get(p.symbolName) ?? p.currentPrice ?? p.entryPrice;
-    closeAt(p, p.quantity, price);
+    const mid = lastPrice.get(p.symbolName) ?? p.currentPrice ?? p.entryPrice;
+    closeAt(p, p.quantity, executionPrice(p.symbolName, p.side === "LONG" ? "SELL" : "BUY", mid));
   }
   settle();
   return { success: true };
@@ -383,6 +436,7 @@ export function modifyPosition(
 
   if (mods.takeProfit !== undefined) pos.takeProfit = mods.takeProfit;
   if (mods.stopLoss !== undefined) pos.stopLoss = mods.stopLoss;
+  notifyChanged();
   publish(DEMO_CHANNELS.positions, {
     eventType: "PositionUpdated",
     accountId: account.id,
@@ -425,6 +479,7 @@ function publishOrder(eventType: string, order: Order): void {
     orderId: order.id,
     _entity: { ...order },
   });
+  notifyChanged();
 }
 
 function newOrder(
@@ -520,7 +575,7 @@ export function placeOrder(input: PlaceOrderArgs): Order {
         `Order needs ${required.toFixed(2)} margin, only ${account.freeMargin.toFixed(2)} free`,
       );
     }
-    fillOrder(order, market);
+    fillOrder(order, executionPrice(symbol.name, side, market));
     settle();
     return { ...order };
   }
@@ -637,21 +692,30 @@ function fillTriggered(symbolName: string, price: number): boolean {
  * fills at its own price even if the tick gapped past it; a stop-loss becomes
  * a market order and fills at the tick, which may be worse than the level.
  */
-function stopExit(pos: Position, price: number): number | null {
+function stopExit(pos: Position, price: number): { price: number; reason: CloseReason } | null {
   const isLong = pos.side === "LONG";
   if (pos.takeProfit != null && (isLong ? price >= pos.takeProfit : price <= pos.takeProfit)) {
-    return pos.takeProfit;
+    return { price: pos.takeProfit, reason: "take-profit" };
   }
   if (pos.stopLoss != null && (isLong ? price <= pos.stopLoss : price >= pos.stopLoss)) {
-    return price;
+    return { price, reason: "stop-loss" };
   }
   return null;
 }
 
-/** Called by the feed on every replayed tick: fills pending orders, marks positions, fires SL/TP. */
-export function mark(symbol: string, price: number): void {
+/**
+ * Called by the feed on every tick: fills pending orders, marks positions,
+ * fires SL/TP. Pass `bid`/`ask` when the feed has them so market orders and
+ * manual closes pay the spread like they would at a broker.
+ */
+export function mark(symbol: string, price: number, bid?: number, ask?: number): void {
   if (!Number.isFinite(price) || price <= 0) return;
   lastPrice.set(symbol, price);
+  if (bid != null && ask != null && Number.isFinite(bid) && Number.isFinite(ask) && bid > 0 && ask >= bid) {
+    lastQuote.set(symbol, { bid, ask });
+  } else {
+    lastQuote.delete(symbol);
+  }
 
   let changed = fillTriggered(symbol, price);
 
@@ -659,7 +723,7 @@ export function mark(symbol: string, price: number): void {
   for (const pos of positions.filter((p) => p.symbolName === symbol)) {
     const exit = stopExit(pos, price);
     if (exit != null) {
-      closeAt(pos, pos.quantity, exit);
+      closeAt(pos, pos.quantity, exit.price, exit.reason);
       changed = true;
       continue;
     }
@@ -679,13 +743,154 @@ export function mark(symbol: string, price: number): void {
   if (changed) settle();
 }
 
+// ── Closed-trade notifications ────────────────────────────────────────────
+
+export type CloseReason = "manual" | "stop-loss" | "take-profit";
+
+/** A closed (or partially closed) trade with the context a journal needs. */
+export type ClosedTrade = ClosedPosition & {
+  closeReason: CloseReason;
+  stopLoss: number | null;
+  takeProfit: number | null;
+  contractSize: number;
+};
+
+const closeListeners = new Set<(trade: ClosedTrade) => void>();
+
+/** Called once for every close, including partial closes and SL/TP hits. */
+export function onTradeClosed(listener: (trade: ClosedTrade) => void): () => void {
+  closeListeners.add(listener);
+  return () => {
+    closeListeners.delete(listener);
+  };
+}
+
+// ── Persistence ───────────────────────────────────────────────────────────
+
+const SNAPSHOT_VERSION = 1;
+
+export interface EngineSnapshot {
+  v: number;
+  account: Account;
+  positions: Position[];
+  orders: Order[];
+  closed: ClosedPosition[];
+  fills: Fill[];
+}
+
+/** Everything needed to resume the account later. Orders keep only the last 200. */
+export function snapshot(): EngineSnapshot {
+  return {
+    v: SNAPSHOT_VERSION,
+    account: { ...account },
+    positions: positions.map((p) => ({ ...p })),
+    orders: orders.slice(0, 200).map((o) => ({ ...o })),
+    closed: closed.slice(0, 1000).map((c) => ({ ...c })),
+    fills: fills.slice(0, 1000).map((f) => ({ ...f })),
+  };
+}
+
+/** Replace engine state with a snapshot. Returns false (and changes nothing) if it is unusable. */
+export function restore(snap: unknown): boolean {
+  const s = snap as Partial<EngineSnapshot> | null;
+  if (
+    !s ||
+    s.v !== SNAPSHOT_VERSION ||
+    !s.account ||
+    !Number.isFinite(s.account.balance) ||
+    !Array.isArray(s.positions) ||
+    !Array.isArray(s.orders) ||
+    !Array.isArray(s.closed) ||
+    !Array.isArray(s.fills)
+  ) {
+    return false;
+  }
+  Object.assign(account, s.account);
+  positions.splice(0, positions.length, ...s.positions.map((p) => ({ ...p })));
+  orders.splice(0, orders.length, ...s.orders.map((o) => ({ ...o })));
+  closed.splice(0, closed.length, ...s.closed.map((c) => ({ ...c })));
+  fills.splice(0, fills.length, ...s.fills.map((f) => ({ ...f })));
+  recomputeEquity();
+  return true;
+}
+
+let persist: ((snap: EngineSnapshot) => void) | null = null;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function notifyChanged(): void {
+  if (!persist || persistTimer) return;
+  // Coalesce bursts (a tick that closes several positions) into one write.
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    persist?.(snapshot());
+  }, 500);
+}
+
+/**
+ * Load the account from `storage[key]` (if present) and keep it saved there
+ * after every change. Returns a function that stops saving.
+ */
+export function enablePersistence(
+  storage: { getItem(k: string): string | null; setItem(k: string, v: string): void },
+  key: string,
+): () => void {
+  try {
+    const raw = storage.getItem(key);
+    if (raw) restore(JSON.parse(raw));
+  } catch (err) {
+    console.warn("[engine] ignoring an unreadable saved paper account", err);
+  }
+  const write = (snap: EngineSnapshot) => {
+    try {
+      storage.setItem(key, JSON.stringify(snap));
+    } catch (err) {
+      console.warn("[engine] could not save the paper account", err);
+    }
+  };
+  persist = write;
+  return () => {
+    if (persist === write) persist = null;
+  };
+}
+
+/** Starting balance for a fresh account. */
+export const PAPER_STARTING_BALANCE = STARTING_BALANCE;
+
+/**
+ * Wipe positions, orders and history and start again with `balance`
+ * (defaults to the standard starting balance). Broadcasts the change.
+ */
+export function resetAccount(balance = STARTING_BALANCE): void {
+  const start = Number.isFinite(balance) && balance > 0 ? money(balance) : STARTING_BALANCE;
+  for (const p of positions) {
+    publish(DEMO_CHANNELS.positions, { eventType: "PositionClosed", accountId: account.id, positionId: p.id });
+  }
+  positions.length = 0;
+  orders.length = 0;
+  closed.length = 0;
+  fills.length = 0;
+  account.balance = start;
+  account.equity = start;
+  account.margin = 0;
+  account.freeMargin = start;
+  account.startDate = new Date().toISOString();
+  if (account.template) account.template = { ...account.template, startingBalance: start };
+  settle();
+}
+
 /** Test seam: reset every engine mutable so suites start from a clean account. */
 export function __resetForTests(): void {
+  resolveSymbol = getDemoSymbol;
+  persist = null;
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = null;
+  closeListeners.clear();
   positions.length = 0;
   orders.length = 0;
   closed.length = 0;
   fills.length = 0;
   lastPrice.clear();
+  lastQuote.clear();
   account.balance = STARTING_BALANCE;
   account.equity = STARTING_BALANCE;
   account.margin = 0;

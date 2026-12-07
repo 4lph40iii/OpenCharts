@@ -48,7 +48,7 @@ import {
   type Timeframe,
 } from "./constants.ts";
 import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
-import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
+import { isHlMarketData } from "../../hyperliquid/ui/mode.ts";
 import { ReplayHUD } from "./ReplayHUD.tsx";
 import { getPipDigits } from "./utils.ts";
 
@@ -411,7 +411,7 @@ export function ChartToolbar({
           onClick={() => onRightPanel("watchlist")}
         />
         {/* The news panel is sample data; a live broker must not show it. */}
-        {!isHyperliquidMode() && (
+        {!isHlMarketData() && (
           <ToolButton
             icon={Newspaper}
             tooltip="News"

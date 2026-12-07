@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { createDemoAdapter } from "./adapter/demo.ts";
 import { OpenChartsProvider } from "./adapter/provider.tsx";
 import type { OpenChartsAdapter } from "./adapter/types.ts";
-import { chooseAdapter } from "./adapterChoice.ts";
+import { chooseAdapter, DATA_SOURCE_KEY, resolveRuntimeChoice } from "./adapterChoice.ts";
+import { safeStorage } from "./lib/safe-storage.ts";
 import { Terminal } from "./terminal/Terminal.tsx";
 
 /**
@@ -16,13 +17,18 @@ import { Terminal } from "./terminal/Terminal.tsx";
  *  - `VITE_ADAPTER=hyperliquid`, or no `VITE_ADAPTER` with `VITE_HL_BUILDER_ADDRESS`
  *    set: the Hyperliquid broker (live markets, real wallet, real orders).
  *  - `VITE_ADAPTER=binance`: the live-market-data example from examples/binance-adapter.
- *  - `VITE_ADAPTER=demo`, or nothing configured: the bundled demo data.
+ *  - `VITE_ADAPTER=paper`, or nothing configured: live Hyperliquid prices with the
+ *    paper-trading engine (no wallet). The user can switch to the offline demo.
+ *  - `VITE_ADAPTER=demo`: the bundled demo data.
  *
  * The Hyperliquid and Binance code is loaded lazily, so neither reaches the
  * default (demo) bundle.
  */
 
-const choice = chooseAdapter(import.meta.env);
+const choice = resolveRuntimeChoice(
+  chooseAdapter(import.meta.env),
+  safeStorage.getItem(DATA_SOURCE_KEY),
+);
 
 const HyperliquidApp = lazy(() => import("./hyperliquid/ui/HyperliquidApp.tsx"));
 
@@ -35,23 +41,28 @@ function Loading() {
 }
 
 function BinanceOrDemo() {
-  const wantsBinance = choice === "binance";
+  const lazyChoice = choice === "binance" || choice === "paper";
   const [adapter, setAdapter] = useState<OpenChartsAdapter | null>(() =>
-    wantsBinance ? null : createDemoAdapter(),
+    lazyChoice ? null : createDemoAdapter(),
   );
 
   useEffect(() => {
-    if (!wantsBinance) return;
-    import("../examples/binance-adapter/binance-adapter.ts")
-      .then(({ createBinancePaperAdapter }) => createBinancePaperAdapter())
-      .then(setAdapter)
-      .catch((err: unknown) => {
-        console.error("[opencharts] failed to load the Binance adapter; using the demo", err);
-        setAdapter(createDemoAdapter());
-      });
-  }, [wantsBinance]);
+    if (!lazyChoice) return;
+    const load =
+      choice === "paper"
+        ? import("./hyperliquid/paperAdapter.ts").then(({ createHyperliquidPaperAdapter }) =>
+            createHyperliquidPaperAdapter(),
+          )
+        : import("../examples/binance-adapter/binance-adapter.ts").then(
+            ({ createBinancePaperAdapter }) => createBinancePaperAdapter(),
+          );
+    load.then(setAdapter).catch((err: unknown) => {
+      console.error(`[opencharts] failed to load the ${choice} adapter; using the demo`, err);
+      setAdapter(createDemoAdapter());
+    });
+  }, [lazyChoice]);
 
-  if (!adapter) return null;
+  if (!adapter) return <Loading />;
   return (
     <OpenChartsProvider adapter={adapter}>
       <Terminal />

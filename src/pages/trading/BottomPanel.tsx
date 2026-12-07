@@ -27,7 +27,7 @@ import { PositionsTable } from "./PositionsTable.tsx";
 import { OrdersTable } from "./OrdersTable.tsx";
 import { computeLivePnl, computeLivePrice } from "../../lib/livePnl.ts";
 import { safeStorage } from "../../lib/safe-storage.ts";
-import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
+import { isHlMarketData } from "../../hyperliquid/ui/mode.ts";
 
 type TradingActionError = {
   error?: { message?: string };
@@ -206,7 +206,7 @@ export function BottomPanel({
     { key: "news", label: "News", icon: Newspaper },
   ];
   // The calendar and news tabs are sample data; a live broker must not show it.
-  const visibleTabs = isHyperliquidMode()
+  const visibleTabs = isHlMarketData()
     ? tabs.filter((t) => t.key !== "calendar" && t.key !== "news")
     : tabs;
 
@@ -290,23 +290,8 @@ export function BottomPanel({
             entries={journalEntries}
             isLoading={journalLoading}
             accountId={accountId}
-            onCreateEntry={
-              onCreateJournal as unknown as (
-                data: Partial<{ notes: string; tags: string[] }> & {
-                  notes: string;
-                  tags: string[];
-                },
-              ) => void
-            }
-            onUpdateEntry={
-              onUpdateJournal as unknown as (
-                id: string,
-                data: Partial<{ notes: string; tags: string[] }> & {
-                  notes: string;
-                  tags: string[];
-                },
-              ) => void
-            }
+            onCreateEntry={onCreateJournal}
+            onUpdateEntry={onUpdateJournal}
             onDeleteEntry={onDeleteJournal}
           />
         )}

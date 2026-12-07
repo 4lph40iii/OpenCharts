@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo } from "react";
 import { formatNumber, cn } from "../../lib/utils.ts";
-import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
+import { isHlMarketData } from "../../hyperliquid/ui/mode.ts";
 
 // Live brokers show the real book; loaded on demand so the demo bundle is unchanged.
 const HlDepthPanel = lazy(() =>
@@ -27,7 +27,7 @@ function depthAt(symbol: string, price: number, spread: number, base: number, ra
 }
 
 export function DOMPanel(props: { symbol: string; tick?: { bid: number; ask: number } }) {
-  if (isHyperliquidMode()) {
+  if (isHlMarketData()) {
     return (
       <Suspense fallback={null}>
         <HlDepthPanel symbol={props.symbol} />

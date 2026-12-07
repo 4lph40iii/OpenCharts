@@ -251,7 +251,8 @@ export function useCloseAllPositions() {
 export function useJournalEntries(accountId: string | null, opts?: { symbol?: string }) {
   return useQuery<JournalEntriesResponse>({
     queryKey: ["journal", accountId, opts?.symbol] as const,
-    queryFn: () => api.getJournalEntries(accountId!, { limit: 100, symbol: opts?.symbol }),
+    // Stats need the full history, not a page of it.
+    queryFn: () => api.getJournalEntries(accountId!, { limit: 10_000, symbol: opts?.symbol }),
     enabled: !!accountId,
     staleTime: 10_000,
   });

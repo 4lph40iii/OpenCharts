@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chooseAdapter } from "../../adapterChoice.ts";
+import { chooseAdapter, resolveRuntimeChoice } from "../../adapterChoice.ts";
 import { __clearAdapter, setAdapter } from "../../adapter/registry.ts";
 import type { OpenChartsAdapter } from "../../adapter/types.ts";
 import { PositionsTable } from "../../pages/trading/PositionsTable.tsx";
@@ -25,9 +25,9 @@ beforeEach(() => {
 afterEach(() => __clearAdapter());
 
 describe("chooseAdapter", () => {
-  it("defaults to the demo", () => {
-    expect(chooseAdapter({})).toBe("demo");
-    expect(chooseAdapter({ VITE_HL_BUILDER_ADDRESS: "  " })).toBe("demo");
+  it("defaults to paper trading on live prices", () => {
+    expect(chooseAdapter({})).toBe("paper");
+    expect(chooseAdapter({ VITE_HL_BUILDER_ADDRESS: "  " })).toBe("paper");
   });
   it("makes Hyperliquid the default once a builder address is configured", () => {
     expect(chooseAdapter({ VITE_HL_BUILDER_ADDRESS: "0x3333333333333333333333333333333333333333" })).toBe("hyperliquid");
@@ -36,7 +36,8 @@ describe("chooseAdapter", () => {
     expect(chooseAdapter({ VITE_ADAPTER: "hyperliquid" })).toBe("hyperliquid");
     expect(chooseAdapter({ VITE_ADAPTER: "demo", VITE_HL_BUILDER_ADDRESS: "0x3333333333333333333333333333333333333333" })).toBe("demo");
     expect(chooseAdapter({ VITE_ADAPTER: "Binance" })).toBe("binance");
-    expect(chooseAdapter({ VITE_ADAPTER: "nonsense" })).toBe("demo");
+    expect(chooseAdapter({ VITE_ADAPTER: "nonsense" })).toBe("paper");
+    expect(chooseAdapter({ VITE_ADAPTER: "Paper" })).toBe("paper");
   });
 });
 
@@ -221,5 +222,18 @@ describe("MarketClosedBanner in Hyperliquid mode", () => {
     setAdapter(createHyperliquidAdapter());
     render(<MarketClosedBanner symbolInfo={sym("Crypto")} />);
     expect(screen.queryByTestId("market-hours-notice")).toBeNull();
+  });
+});
+
+describe("resolveRuntimeChoice", () => {
+  it("lets a no-wallet build switch between live paper and the offline demo", () => {
+    expect(resolveRuntimeChoice("paper", "demo")).toBe("demo");
+    expect(resolveRuntimeChoice("demo", "paper")).toBe("paper");
+    expect(resolveRuntimeChoice("paper", null)).toBe("paper");
+    expect(resolveRuntimeChoice("paper", "junk")).toBe("paper");
+  });
+  it("never overrides a real-trading or binance build", () => {
+    expect(resolveRuntimeChoice("hyperliquid", "demo")).toBe("hyperliquid");
+    expect(resolveRuntimeChoice("binance", "paper")).toBe("binance");
   });
 });

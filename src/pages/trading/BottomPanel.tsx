@@ -27,7 +27,7 @@ import { PositionsTable } from "./PositionsTable.tsx";
 import { OrdersTable } from "./OrdersTable.tsx";
 import { computeLivePnl, computeLivePrice } from "../../lib/livePnl.ts";
 import { safeStorage } from "../../lib/safe-storage.ts";
-import { isHlMarketData } from "../../hyperliquid/ui/mode.ts";
+import { isLiveMarketData } from "../../hyperliquid/ui/mode.ts";
 import { useIsDark } from "../../lib/theme.ts";
 
 type TradingActionError = {
@@ -207,7 +207,7 @@ export function BottomPanel({
     { key: "news", label: "News", icon: Newspaper },
   ];
   // The calendar and news tabs are sample data; a live broker must not show it.
-  const visibleTabs = isHlMarketData()
+  const visibleTabs = isLiveMarketData()
     ? tabs.filter((t) => t.key !== "calendar" && t.key !== "news")
     : tabs;
 

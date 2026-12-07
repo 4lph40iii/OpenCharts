@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo } from "react";
 import { formatNumber, cn } from "../../lib/utils.ts";
-import { isHlMarketData } from "../../hyperliquid/ui/mode.ts";
+import { isHlMarketData, isMt5Mode } from "../../hyperliquid/ui/mode.ts";
 
 // Live brokers show the real book; loaded on demand so the demo bundle is unchanged.
 const HlDepthPanel = lazy(() =>
@@ -32,6 +32,13 @@ export function DOMPanel(props: { symbol: string; tick?: { bid: number; ask: num
       <Suspense fallback={null}>
         <HlDepthPanel symbol={props.symbol} />
       </Suspense>
+    );
+  }
+  if (isMt5Mode()) {
+    return (
+      <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">
+        Market depth is not part of the MetaTrader 5 price feed, so there is no order book to show.
+      </div>
     );
   }
   return <SimulatedDOMPanel {...props} />;

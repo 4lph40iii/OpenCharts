@@ -10,8 +10,15 @@ import { toast } from "../../services/toast.ts";
 
 const BUILT = chooseAdapter(import.meta.env);
 const CURRENT = resolveRuntimeChoice(BUILT, safeStorage.getItem(DATA_SOURCE_KEY));
-/** Only no-wallet builds can switch between live paper and offline demo. */
-const CAN_SWITCH = BUILT === "paper" || BUILT === "demo";
+/** Only no-wallet builds can switch price source. */
+const CAN_SWITCH = BUILT === "paper" || BUILT === "demo" || BUILT === "mt5";
+
+const SOURCE_NOTE: Record<string, string> = {
+  mt5:
+    "Your own MetaTrader 5 terminal. A small bridge on this PC reads the prices your broker already sends to MT5 and hands them to this page. Nothing is resold or sent through a server of ours, and your broker's data terms apply.",
+  paper: "Hyperliquid's public market data: crypto, forex, commodities and stocks, streamed straight to your browser.",
+  demo: "Bundled sample prices. Nothing is fetched from the internet.",
+};
 
 /**
  * Paper account settings: start over with a fresh balance, and pick the price
@@ -57,7 +64,7 @@ export function AccountMenu() {
     setOpen(false);
   };
 
-  const switchSource = (source: "paper" | "demo") => {
+  const switchSource = (source: "paper" | "mt5" | "demo") => {
     if (source === CURRENT) return;
     safeStorage.setItem(DATA_SOURCE_KEY, source);
     window.location.reload();
@@ -80,16 +87,17 @@ export function AccountMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full mt-1 z-50 w-64 rounded-md border border-border bg-card p-3 shadow-xl text-xs space-y-3"
+          className="absolute right-0 top-full mt-1 z-50 w-72 rounded-md border border-border bg-card p-3 shadow-xl text-xs space-y-3"
         >
           {CAN_SWITCH && (
             <div>
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Prices</div>
-              <div className="grid grid-cols-2 gap-1">
+              <div className="grid grid-cols-3 gap-1">
                 {(
                   [
-                    ["paper", "Live", "Live Hyperliquid prices: crypto, forex, commodities, stocks"],
-                    ["demo", "Offline demo", "Bundled sample prices; works without internet"],
+                    ["mt5", "MT5", "Your MetaTrader 5 broker's prices (needs the bridge on this PC)"],
+                    ["paper", "Hyperliquid", "Live Hyperliquid prices: crypto, forex, commodities, stocks"],
+                    ["demo", "Offline", "Bundled sample prices; works without internet"],
                   ] as const
                 ).map(([key, label, tip]) => (
                   <button
@@ -106,7 +114,13 @@ export function AccountMenu() {
                   </button>
                 ))}
               </div>
-              <p className="mt-1 text-[10px] text-muted-foreground">Switching reloads the page. Orders are always simulated.</p>
+              <details className="mt-1.5 text-[10px] text-muted-foreground">
+                <summary className="cursor-pointer text-foreground">Where does the data come from?</summary>
+                <p className="mt-1 leading-snug">{SOURCE_NOTE[CURRENT] ?? SOURCE_NOTE.demo}</p>
+              </details>
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                Switching reloads the page. Orders are always simulated. MT5 and Hyperliquid each keep their own paper account.
+              </p>
             </div>
           )}
           <div>

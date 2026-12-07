@@ -52,7 +52,7 @@ import {
   type Timeframe,
 } from "./constants.ts";
 import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
-import { isHlMarketData } from "../../hyperliquid/ui/mode.ts";
+import { isLiveMarketData } from "../../hyperliquid/ui/mode.ts";
 import { LayoutPicker } from "./MultiChart.tsx";
 import { AccountMenu } from "./AccountMenu.tsx";
 import { useThemeStore } from "../../lib/theme.ts";
@@ -450,7 +450,7 @@ export function ChartToolbar({
           onClick={() => onRightPanel("watchlist")}
         />
         {/* The news panel is sample data; a live broker must not show it. */}
-        {!isHlMarketData() && (
+        {!isLiveMarketData() && (
           <ToolButton
             icon={Newspaper}
             tooltip="News"
@@ -459,7 +459,7 @@ export function ChartToolbar({
           />
         )}
         {/* TradingView's embed is blocked by the live-data CSP. */}
-        {!isHlMarketData() && (
+        {!isLiveMarketData() && (
           <ToolButton
             icon={Star}
             tooltip="TradingView Analysis"
@@ -508,6 +508,7 @@ export function ToolButton({
     <button
       onClick={onClick}
       title={tooltip}
+      aria-label={tooltip}
       className={cn(
         "px-1.5 py-1 rounded",
         active ? "bg-primary/20 text-primary" : "hover:bg-secondary text-muted-foreground",

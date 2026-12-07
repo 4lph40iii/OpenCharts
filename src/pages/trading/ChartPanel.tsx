@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { isHyperliquidMode, isHlMarketData } from "../../hyperliquid/ui/mode.ts";
+import { isHyperliquidMode, isLiveMarketData } from "../../hyperliquid/ui/mode.ts";
 import {
   type CandlestickData,
   ColorType,
@@ -2064,7 +2064,7 @@ export function ChartPanel({
 
       {/* News overlay (popup, config dialog, button) */}
       {/* No economic-calendar data source exists for Hyperliquid markets. */}
-      {!isHlMarketData() && (
+      {!isLiveMarketData() && (
         <NewsOverlay
           newsConfig={newsConfig}
           setNewsConfig={setNewsConfig}

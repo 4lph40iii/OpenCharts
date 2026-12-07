@@ -26,6 +26,12 @@ export const HL_CONNECT_ORIGINS: readonly string[] = [
   "https://sepolia-rollup.arbitrum.io",
 ];
 
+/**
+ * The local MetaTrader 5 bridge (bridge/mt5): loopback only, so the policy
+ * still allows nothing on the internet beyond the list above.
+ */
+export const MT5_BRIDGE_ORIGINS: readonly string[] = ["http://127.0.0.1:8765", "http://localhost:8765"];
+
 export interface CspOptions {
   /** Extra connect-src origins (already origin-only, e.g. "https://geo.example.com"). */
   extraConnect?: readonly string[];
@@ -62,7 +68,7 @@ export function extraConnectFromEnv(env: Record<string, string | undefined>): st
 }
 
 export function buildCsp(opts: CspOptions = {}): string {
-  const connect = ["'self'", ...HL_CONNECT_ORIGINS, ...(opts.extraConnect ?? [])];
+  const connect = ["'self'", ...HL_CONNECT_ORIGINS, ...MT5_BRIDGE_ORIGINS, ...(opts.extraConnect ?? [])];
   const tv = opts.allowTradingView === true;
   const directives: string[] = [
     "default-src 'self'",

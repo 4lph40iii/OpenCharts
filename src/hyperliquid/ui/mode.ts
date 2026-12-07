@@ -55,3 +55,18 @@ export function getHlInfo(): InfoClient | null {
   const md = getAdapter().marketData as { info?: InfoClient };
   return md.info ?? null;
 }
+
+/** Paper trading on the trader's own MetaTrader 5 prices (see src/mt5). */
+export const MT5_PAPER_ADAPTER_NAME = "mt5-paper";
+
+export function isMt5Mode(): boolean {
+  return hasAdapter() && getAdapter().name === MT5_PAPER_ADAPTER_NAME;
+}
+
+/**
+ * Real prices (Hyperliquid or MT5). Panels built on bundled sample data
+ * (news, economic calendar, simulated depth) hide themselves in this case.
+ */
+export function isLiveMarketData(): boolean {
+  return isHlMarketData() || isMt5Mode();
+}

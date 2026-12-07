@@ -30,6 +30,9 @@ const choice = resolveRuntimeChoice(
   safeStorage.getItem(DATA_SOURCE_KEY),
 );
 
+/** Zip of this repository; the bridge lives in bridge/mt5. */
+const MT5_BRIDGE_DOWNLOAD = "https://github.com/4lph40iii/OpenCharts/archive/refs/heads/main.zip";
+
 const HyperliquidApp = lazy(() => import("./hyperliquid/ui/HyperliquidApp.tsx"));
 
 function Loading() {
@@ -52,23 +55,83 @@ function LivePricesUnreachable() {
         caused by Brave Shields or an ad-blocker (turn it off for this site), a VPN, or a network
         that blocks it.
       </p>
-      <button
-        type="button"
-        onClick={() => {
-          safeStorage.setItem(DATA_SOURCE_KEY, "demo");
-          window.location.reload();
-        }}
-        className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90"
-      >
-        Use offline demo prices instead
-      </button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <SourceButton source="mt5" primary>
+          Use my MetaTrader 5 prices
+        </SourceButton>
+        <SourceButton source="demo">Use offline demo prices</SourceButton>
+      </div>
       <p>You can switch back to live prices later from the wallet menu at the top right.</p>
     </div>
   );
 }
 
+function SourceButton({
+  source,
+  primary,
+  children,
+}: {
+  source: "paper" | "mt5" | "demo";
+  primary?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        safeStorage.setItem(DATA_SOURCE_KEY, source);
+        window.location.reload();
+      }}
+      className={
+        primary
+          ? "rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90"
+          : "rounded-md border border-border px-3 py-1.5 text-xs text-foreground hover:bg-secondary"
+      }
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Shown when the MT5 bridge cannot be reached: how to start it. */
+function Mt5Setup() {
+  return (
+    <div className="mt-4 max-w-lg space-y-3 text-left text-xs text-muted-foreground">
+      <p className="text-center">
+        OpenCharts reads prices from your own MetaTrader 5 through a small helper on this PC. To start it:
+      </p>
+      <ol className="list-decimal space-y-1 pl-5">
+        <li>Open MetaTrader 5 and log in to your broker account. Add the symbols you want to Market Watch.</li>
+        <li>
+          Install{" "}
+          <a className="text-primary underline" href="https://www.python.org/downloads/" target="_blank" rel="noreferrer">
+            Python
+          </a>{" "}
+          (tick "Add python.exe to PATH") if you don't have it.
+        </li>
+        <li>
+          Download the{" "}
+          <a className="text-primary underline" href={MT5_BRIDGE_DOWNLOAD} target="_blank" rel="noreferrer">
+            bridge files
+          </a>
+          , unzip, and double-click <code className="text-foreground">bridge/mt5/start-bridge.bat</code>. Leave its window open.
+        </li>
+        <li>Click Retry above. If Chrome asks to access devices on your local network, click Allow.</li>
+      </ol>
+      <p>
+        The bridge only reads prices and only answers on this computer. It cannot place orders and never sees your
+        password; trades here stay paper trades.
+      </p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <SourceButton source="paper">Use Hyperliquid prices</SourceButton>
+        <SourceButton source="demo">Use offline demo prices</SourceButton>
+      </div>
+    </div>
+  );
+}
+
 function BinanceOrDemo() {
-  const lazyChoice = choice === "binance" || choice === "paper";
+  const lazyChoice = choice === "binance" || choice === "paper" || choice === "mt5";
   const [adapter, setAdapter] = useState<OpenChartsAdapter | null>(() =>
     lazyChoice ? null : createDemoAdapter(),
   );
@@ -80,7 +143,9 @@ function BinanceOrDemo() {
         ? import("./hyperliquid/paperAdapter.ts").then(({ createHyperliquidPaperAdapter }) =>
             createHyperliquidPaperAdapter(),
           )
-        : import("../examples/binance-adapter/binance-adapter.ts").then(
+        : choice === "mt5"
+          ? import("./mt5/adapter.ts").then(({ createMt5PaperAdapter }) => createMt5PaperAdapter())
+          : import("../examples/binance-adapter/binance-adapter.ts").then(
             ({ createBinancePaperAdapter }) => createBinancePaperAdapter(),
           );
     load.then(setAdapter).catch((err: unknown) => {
@@ -93,7 +158,9 @@ function BinanceOrDemo() {
   return (
     <OpenChartsProvider
       adapter={adapter}
-      bootErrorExtra={choice === "paper" ? <LivePricesUnreachable /> : undefined}
+      bootErrorExtra={
+        choice === "paper" ? <LivePricesUnreachable /> : choice === "mt5" ? <Mt5Setup /> : undefined
+      }
     >
       <Terminal />
     </OpenChartsProvider>

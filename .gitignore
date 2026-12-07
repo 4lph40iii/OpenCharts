@@ -11,3 +11,6 @@ playwright-report
 test-results
 dist-lib
 *.tgz
+
+__pycache__/
+*.pyc

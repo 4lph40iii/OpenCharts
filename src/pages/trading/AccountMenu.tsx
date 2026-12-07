@@ -119,7 +119,7 @@ export function AccountMenu() {
                 <p className="mt-1 leading-snug">{SOURCE_NOTE[CURRENT] ?? SOURCE_NOTE.demo}</p>
               </details>
               <p className="mt-1 text-[10px] text-muted-foreground">
-                Switching reloads the page. Orders are always simulated. MT5 and Hyperliquid each keep their own paper account.
+                Switching reloads the page. The order ticket is always simulated (MT5 and Hyperliquid each keep their own paper account); real MT5 orders only go through the MT5 account panel when the bridge allows it.
               </p>
             </div>
           )}

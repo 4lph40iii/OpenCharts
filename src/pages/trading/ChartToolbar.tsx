@@ -44,6 +44,7 @@ import {
   TrendingUp,
   Triangle,
   Type,
+  Landmark,
   Waves,
   X,
 } from "lucide-react";
@@ -59,13 +60,13 @@ import {
   type Timeframe,
 } from "./constants.ts";
 import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
-import { isLiveMarketData } from "../../hyperliquid/ui/mode.ts";
+import { isLiveMarketData, isMt5Mode } from "../../hyperliquid/ui/mode.ts";
 import { LayoutPicker } from "./MultiChart.tsx";
 import { AccountMenu } from "./AccountMenu.tsx";
 import { StudyOptions } from "./StudyOptions.tsx";
 import { useThemeStore } from "../../lib/theme.ts";
 
-export type RightPanelKey = "order" | "dom" | "watchlist" | "news" | "tv-analysis" | "alerts" | "calc";
+export type RightPanelKey = "order" | "dom" | "watchlist" | "news" | "tv-analysis" | "alerts" | "calc" | "mt5";
 
 function ThemeToggle() {
   const theme = useThemeStore((s) => s.theme);
@@ -487,6 +488,14 @@ export function ChartToolbar({
           active={showRightPanel && rightPanel === "calc"}
           onClick={() => onRightPanel("calc")}
         />
+        {isMt5Mode() && (
+          <ToolButton
+            icon={Landmark}
+            tooltip="MT5 account"
+            active={showRightPanel && rightPanel === "mt5"}
+            onClick={() => onRightPanel("mt5")}
+          />
+        )}
         <div className="h-4 border-l border-border mx-1" />
         <ThemeToggle />
         <AccountMenu />

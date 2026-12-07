@@ -13,6 +13,7 @@ import { ChartPanel } from "./trading/ChartPanel.tsx";
 import { ChartToolbar, type RightPanelKey } from "./trading/ChartToolbar.tsx";
 import { AlertsPanel } from "./trading/AlertsPanel.tsx";
 import { PositionSizePanel } from "./trading/PositionSizePanel.tsx";
+import { Mt5AccountPanel } from "./trading/Mt5AccountPanel.tsx";
 import { REPLAY_ENABLED } from "./trading/constants.ts";
 import { DOMPanel } from "./trading/DOMPanel.tsx";
 import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
@@ -325,6 +326,7 @@ export function TradingPage() {
                 onSelect={setSelectedSymbol}
               />
             )}
+            {rightPanel === "mt5" && <Mt5AccountPanel selectedSymbol={selectedSymbol} accountId={activeAccountId} />}
             {rightPanel === "calc" && (
               <PositionSizePanel
                 key={selectedSymbol}

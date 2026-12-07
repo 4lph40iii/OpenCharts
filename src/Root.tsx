@@ -119,8 +119,8 @@ function Mt5Setup() {
         <li>Click Retry above. If Chrome asks to access devices on your local network, click Allow.</li>
       </ol>
       <p>
-        The bridge only reads prices and only answers on this computer. It cannot place orders and never sees your
-        password; trades here stay paper trades.
+        The bridge only answers on this computer and never sees your password. It is read-only unless you start it
+        with --allow-trading; the order ticket here places paper trades.
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         <SourceButton source="paper">Use Hyperliquid prices</SourceButton>

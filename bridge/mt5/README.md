@@ -1,7 +1,9 @@
 # MetaTrader 5 bridge
 
 Lets OpenCharts chart and paper-trade on the prices from **your own MetaTrader 5
-account**. It's a small read-only helper that runs on your Windows PC next to MT5.
+account**, and see that account (balance, positions, closed trades) in the app.
+It's a small helper that runs on your Windows PC next to MT5, read-only unless
+you start it with `--allow-trading`.
 
 ## Where does the data come from?
 
@@ -14,11 +16,15 @@ The bridge:
 
 - answers only on `127.0.0.1` (this computer), and only to the OpenCharts site
   (other websites are refused);
-- reads Market Watch symbols, bars and bid/ask, and nothing else: it **cannot
-  place, change or close orders**, and it never sees your MT5 password;
+- reads Market Watch symbols, bars and bid/ask, plus your account balance,
+  open positions and closed deals; it never sees your MT5 password;
+- by default **cannot place, change or close orders** (see *Trading from
+  OpenCharts* below to turn that on);
 - needs no account with us.
 
-Orders in OpenCharts are paper trades, kept in your browser.
+The order ticket in OpenCharts places paper trades, kept in your browser. The
+**MT5 account** panel (bank icon in the toolbar) shows your real account and
+imports its closed trades into the journal.
 
 ## Start it (Windows)
 
@@ -44,3 +50,22 @@ python opencharts_mt5_bridge.py --port 8765 --allow-origin https://your-site.exa
 - `--terminal`: path to `terminal64.exe` if MT5 is not found.
 
 The MetaTrader5 Python package only works on Windows, so the bridge does too.
+
+## Trading from OpenCharts (optional, off by default)
+
+Start the bridge with `--allow-trading` to place market orders and close
+positions on your MT5 account from the **MT5 account** panel:
+
+```
+python opencharts_mt5_bridge.py --allow-trading
+```
+
+- It works on **demo accounts only**. For a real-money account you must also
+  add `--allow-real-account`.
+- The bridge prints a **bridge key** at start-up (a new one each time). Paste it
+  into the panel; requests without it are refused.
+- Every order and close asks you to confirm, naming the account (demo or real)
+  it goes to. Orders are tagged `OpenCharts` (magic 70777) in MT5.
+- MT5's own **Algo Trading** button must be on.
+
+Try it on a demo account first.

@@ -23,9 +23,11 @@ Advanced charting · full drawing-tool suite · 8 indicators · session replay �
 
 Pick the source in the app (wallet menu, top right → **Prices**):
 
-- **MT5:** your own MetaTrader 5 account. A small read-only bridge on your PC
+- **MT5:** your own MetaTrader 5 account. A small bridge on your PC
   ([bridge/mt5](bridge/mt5/README.md)) reads the prices your broker already sends
-  to MT5 and passes them to the page. Nothing is resold or routed through us, and
+  to MT5 and passes them to the page; it also shows your MT5 balance, positions
+  and closed trades (importable into the journal). It is read-only unless you
+  start it with `--allow-trading` (demo accounts only by default). Nothing is resold or routed through us, and
   your broker's data terms apply.
 - **Hyperliquid:** Hyperliquid's public market data (crypto, forex, commodities,
   stocks), streamed straight to your browser.

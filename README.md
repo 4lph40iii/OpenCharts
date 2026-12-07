@@ -861,8 +861,9 @@ and Vitest.
 - **Coverage is logic-first.** The paper engine, indicators, replay, journal,
   storage, ids, live P&L and the event bus are covered, plus the order ticket
   and positions table at the component level. The chart itself is verified by
-  driving the running app, not by unit tests. Playwright is a declared dev
-  dependency but no end-to-end specs are checked in.
+  driving the running app, not by unit tests. Playwright end-to-end specs in
+  `e2e/` (`npm run e2e:hl`) cover the Hyperliquid mode against a mocked
+  testnet; the demo terminal has no end-to-end specs yet.
 - The production `build` runs Vite only; run `npm run typecheck` separately for
   full type checking.
 

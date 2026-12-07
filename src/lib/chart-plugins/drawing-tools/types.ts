@@ -44,6 +44,8 @@ export interface ResolvedEntry {
 /** Account context the position tool needs for $-risk / size readouts. */
 export interface DrawCtxInfo {
   accountEquity: number;
+  /** Units per lot (1 for crypto and anything quoted per unit). */
+  contractSize?: number;
   priceFormat: (price: number) => string;
 }
 

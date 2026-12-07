@@ -21,6 +21,12 @@ export class TrendSignalsStudy extends StudyPrimitive {
     this.ema = r.ema;
     this.st = r.st;
     this.signals = r.signals;
+    const last = r.signals[r.signals.length - 1];
+    this.announce(
+      useStudySettings.getState().settings.alerts.trend,
+      "Trend signal",
+      last && { index: last.index, text: `${last.side === "buy" ? "BUY" : "SELL"} at ${last.price}` },
+    );
   }
 
   protected draw(d: DrawContext): void {

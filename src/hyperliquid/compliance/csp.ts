@@ -32,6 +32,9 @@ export const HL_CONNECT_ORIGINS: readonly string[] = [
  */
 export const MT5_BRIDGE_ORIGINS: readonly string[] = ["http://127.0.0.1:8765", "http://localhost:8765"];
 
+/** Discord, for the optional alert webhook the trader pastes in (send-only). */
+export const ALERT_WEBHOOK_ORIGINS: readonly string[] = ["https://discord.com"];
+
 export interface CspOptions {
   /** Extra connect-src origins (already origin-only, e.g. "https://geo.example.com"). */
   extraConnect?: readonly string[];
@@ -68,7 +71,7 @@ export function extraConnectFromEnv(env: Record<string, string | undefined>): st
 }
 
 export function buildCsp(opts: CspOptions = {}): string {
-  const connect = ["'self'", ...HL_CONNECT_ORIGINS, ...MT5_BRIDGE_ORIGINS, ...(opts.extraConnect ?? [])];
+  const connect = ["'self'", ...HL_CONNECT_ORIGINS, ...MT5_BRIDGE_ORIGINS, ...ALERT_WEBHOOK_ORIGINS, ...(opts.extraConnect ?? [])];
   const tv = opts.allowTradingView === true;
   const directives: string[] = [
     "default-src 'self'",

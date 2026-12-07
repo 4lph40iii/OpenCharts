@@ -5,6 +5,8 @@ import { formatNumber, cn } from "../../lib/utils.ts";
 import { toast } from "../../services/toast.ts";
 import { safeStorage } from "../../lib/safe-storage.ts";
 import { isHlMarketData } from "../../hyperliquid/ui/mode.ts";
+import { useWatchlistFolders } from "../../services/watchlistFolders.ts";
+import { FolderMenuButton, FolderTabs } from "./WatchlistFolders.tsx";
 
 // The Hyperliquid watchlist (categories, search, windowing, risk badges) is
 // loaded on demand so it never reaches the default demo bundle.
@@ -78,13 +80,20 @@ function GenericWatchlistPanel({
   }, [symbols]);
 
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
+  const folders = useWatchlistFolders((st) => st.folders);
+  const folderId = selectedCat?.startsWith("folder:") ? selectedCat.slice(7) : null;
+  const folderSymbols = useMemo(
+    () => (folderId ? new Set(folders.find((f) => f.id === folderId)?.symbols ?? []) : null),
+    [folderId, folders],
+  );
 
   const filtered = useMemo(() => {
     return symbols
       .filter((s) => {
         if (filter && !s.name.toLowerCase().includes(filter.toLowerCase())) return false;
         if (selectedCat === "★") return favorites.has(s.name);
-        if (selectedCat && selectedCat !== "★" && s.category !== selectedCat) return false;
+        if (folderSymbols) return folderSymbols.has(s.name);
+        if (selectedCat && s.category !== selectedCat) return false;
         return s.isActive !== false;
       })
       .sort((a, b) => {
@@ -93,7 +102,7 @@ function GenericWatchlistPanel({
         if (aFav !== bFav) return aFav - bFav;
         return a.name.localeCompare(b.name);
       });
-  }, [symbols, filter, selectedCat, favorites]);
+  }, [symbols, filter, selectedCat, favorites, folderSymbols]);
 
   return (
     <div className="flex flex-col h-full">
@@ -130,6 +139,10 @@ function GenericWatchlistPanel({
           <Star className="h-2.5 w-2.5" fill="currentColor" />
           {favorites.size > 0 && <span className="text-[9px]">{favorites.size}</span>}
         </button>
+        <FolderTabs
+          active={folderId}
+          onSelect={(id) => setSelectedCat(id ? `folder:${id}` : null)}
+        />
         {categories.map((c) => (
           <button
             key={c}
@@ -191,6 +204,7 @@ function GenericWatchlistPanel({
               >
                 <Star className="h-3 w-3" fill={isFav ? "currentColor" : "none"} />
               </button>
+              <FolderMenuButton symbol={s.name} />
               <button onClick={() => onSelect(s.name)} className="text-left flex-1 min-w-0">
                 <div className="font-semibold">{s.name}</div>
                 <div className="text-[10px] text-muted-foreground">{s.category}</div>

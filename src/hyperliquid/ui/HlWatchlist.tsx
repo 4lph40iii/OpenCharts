@@ -14,6 +14,8 @@ import {
   type WatchlistFilter,
 } from "./watchlistModel.ts";
 import type { WatchlistPanelProps } from "../../pages/trading/WatchlistPanel.tsx";
+import { FolderMenuButton, FolderTabs } from "../../pages/trading/WatchlistFolders.tsx";
+import { useWatchlistFolders } from "../../services/watchlistFolders.ts";
 
 /** Fixed row height: lets a few hundred markets render as a window of ~20 rows. */
 const ROW_HEIGHT = 46;
@@ -53,7 +55,14 @@ export function HlWatchlist({ symbols, ticks, selectedSymbol, onSelect }: Watchl
   }, []);
 
   const counts = useMemo(() => countByFilter(symbols, favorites), [symbols, favorites]);
-  const rows = useMemo(() => filterWatchlist(symbols, { query, filter, favorites }), [symbols, query, filter, favorites]);
+  const [folderId, setFolderId] = useState<string | null>(null);
+  const folders = useWatchlistFolders((st) => st.folders);
+  const rows = useMemo(() => {
+    const folder = folderId ? folders.find((f) => f.id === folderId) : undefined;
+    if (!folder) return filterWatchlist(symbols, { query, filter, favorites });
+    const inFolder = new Set(folder.symbols);
+    return filterWatchlist(symbols, { query, filter: "all", favorites }).filter((s) => inFolder.has(s.name));
+  }, [symbols, query, filter, favorites, folderId, folders]);
 
   // Track the scroller's height so the window matches what is on screen.
   useEffect(() => {
@@ -70,7 +79,7 @@ export function HlWatchlist({ symbols, ticks, selectedSymbol, onSelect }: Watchl
   useEffect(() => {
     // The scroll event this fires keeps `scrollTop` state in step.
     if (scroller.current) scroller.current.scrollTop = 0;
-  }, [query, filter]);
+  }, [query, filter, folderId]);
 
   const { start, end } = windowRange({ scrollTop, viewportHeight: viewport, rowHeight: ROW_HEIGHT, count: rows.length });
   const registry = getHlRegistry();
@@ -100,7 +109,7 @@ export function HlWatchlist({ symbols, ticks, selectedSymbol, onSelect }: Watchl
 
       <div role="tablist" aria-label="Market categories" className="flex gap-1 overflow-x-auto border-b border-border px-2 py-1 text-[10px]">
         {TABS.map((t, i) => {
-          const selected = filter === t.id;
+          const selected = folderId == null && filter === t.id;
           return (
             <button
               key={t.id}
@@ -111,7 +120,10 @@ export function HlWatchlist({ symbols, ticks, selectedSymbol, onSelect }: Watchl
               role="tab"
               aria-selected={selected}
               tabIndex={selected ? 0 : -1}
-              onClick={() => setFilter(t.id)}
+              onClick={() => {
+                setFolderId(null);
+                setFilter(t.id);
+              }}
               onKeyDown={(e) => onTabKey(e, i)}
               className={cn(
                 "flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5",
@@ -125,6 +137,9 @@ export function HlWatchlist({ symbols, ticks, selectedSymbol, onSelect }: Watchl
           );
         })}
       </div>
+      <div className="flex gap-1 overflow-x-auto border-b border-border px-2 py-1 text-[10px]" aria-label="Watchlist folders">
+        <FolderTabs active={folderId} onSelect={setFolderId} />
+      </div>
 
       <div
         ref={scroller}
@@ -135,7 +150,11 @@ export function HlWatchlist({ symbols, ticks, selectedSymbol, onSelect }: Watchl
       >
         {rows.length === 0 ? (
           <div className="p-4 text-center text-xs text-muted-foreground" data-testid="watchlist-empty">
-            {filter === "favorites" ? "Star a market to pin it here." : "No markets match."}
+            {folderId
+              ? "This folder is empty. Use the folder icon on a market to add it."
+              : filter === "favorites"
+                ? "Star a market to pin it here."
+                : "No markets match."}
           </div>
         ) : (
           <ul className="relative" style={{ height: rows.length * ROW_HEIGHT }} aria-label="Markets">
@@ -165,6 +184,7 @@ export function HlWatchlist({ symbols, ticks, selectedSymbol, onSelect }: Watchl
                   >
                     <Star className="h-3 w-3" fill={isFav ? "currentColor" : "none"} />
                   </button>
+                  <FolderMenuButton symbol={s.name} />
                   <button
                     type="button"
                     onClick={() => onSelect(s.name)}

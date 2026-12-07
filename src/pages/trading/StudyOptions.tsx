@@ -102,6 +102,10 @@ export function StudyOptions({ id }: { id: string }) {
       />
     </label>
   );
+  const alertChip = (key: keyof StudySettings["alerts"]) =>
+    chip(settings.alerts[key], settings.alerts[key] ? "🔔 Alerts on" : "🔕 Alert me", () =>
+      update("alerts", { [key]: !settings.alerts[key] }),
+    );
   if (id === "trend-signals") {
     const t = settings.trend;
     return (
@@ -110,6 +114,7 @@ export function StudyOptions({ id }: { id: string }) {
         {num("ST len", t.stPeriod, 2, 100, 1, (v) => update("trend", { stPeriod: v }))}
         {num("ST ×", t.stMult, 0.5, 10, 0.5, (v) => update("trend", { stMult: v }))}
         {chip(t.showLines, "Lines", () => update("trend", { showLines: !t.showLines }))}
+        {alertChip("trend")}
       </div>
     );
   }
@@ -120,6 +125,14 @@ export function StudyOptions({ id }: { id: string }) {
         {num("Length", r.period, 5, 500, 1, (v) => update("range", { period: v }))}
         {num("Range ×", r.mult, 0.5, 10, 0.1, (v) => update("range", { mult: v }))}
         {num("Max run ATR", r.maxRunAtr, 0.2, 20, 0.1, (v) => update("range", { maxRunAtr: v }))}
+        {alertChip("range")}
+      </div>
+    );
+  }
+  if (id === "rsi-divergence") {
+    return (
+      <div className="px-3 pb-2 pl-9 flex flex-wrap items-center gap-1 text-[10px]" onClick={(e) => e.stopPropagation()}>
+        {alertChip("rsiDiv")}
       </div>
     );
   }

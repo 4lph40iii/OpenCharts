@@ -155,7 +155,9 @@ describe("HlWatchlist", () => {
     await userEvent.keyboard("{ArrowRight}{ArrowRight}");
     expect(screen.getByRole("tab", { name: /^Crypto/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: /^Crypto/ })).toHaveFocus();
+    await userEvent.tab(); // "+ Folder" (folders row)
     await userEvent.tab(); // first row's favourite star
+    await userEvent.tab(); // first row's folder menu
     await userEvent.tab(); // first row's market button
     await userEvent.keyboard("{Enter}");
     expect(picked.length).toBe(1);

@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
-import { Link2, Link2Off } from "lucide-react";
+import { Crosshair, Link2, Link2Off } from "lucide-react";
+import { useCrosshairLink } from "../../lib/crosshairSync.ts";
 import { cn } from "../../lib/utils.ts";
 import { useCandles } from "../../services/queries.ts";
 import type { Symbol } from "../../services/schemas.ts";
@@ -7,22 +8,38 @@ import { useTradingStore } from "../../services/store.tsx";
 import { useTerminal } from "../../terminal/use-terminal.ts";
 import { ChartPanel } from "./ChartPanel.tsx";
 import { TIMEFRAMES, type Timeframe } from "./constants.ts";
-import type { ChartLayout, PaneConfig } from "./useChartLayout.ts";
+import { CHART_LAYOUTS, type ChartLayout, type PaneConfig } from "./useChartLayout.ts";
 import { getPipDigits } from "./utils.ts";
 
 /**
- * Multi-chart layouts: the main chart plus up to three more panes, each with
+ * Multi-chart layouts: the main chart plus up to seven more panes, each with
  * its own timeframe. Panes follow the main symbol ("linked") unless unlinked,
  * in which case they keep a symbol of their own. State: useChartLayout.ts.
  */
 
 // ── Layout picker (toolbar) ────────────────────────────────
 
+const GRID_CLASS: Record<ChartLayout, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-2",
+  4: "grid-cols-2 grid-rows-2",
+  6: "grid-cols-3 grid-rows-2",
+  8: "grid-cols-4 grid-rows-2",
+};
+
+const LAYOUT_TITLE: Record<ChartLayout, string> = {
+  1: "Single chart",
+  2: "Two charts side by side",
+  4: "Four charts (2×2)",
+  6: "Six charts (3×2)",
+  8: "Eight charts (4×2)",
+};
+
 function LayoutIcon({ n }: { n: ChartLayout }) {
   const cell = "border border-current rounded-[1px]";
   return (
     <span
-      className={cn("grid gap-[1px] w-3.5 h-3", n === 1 && "grid-cols-1", n === 2 && "grid-cols-2", n === 4 && "grid-cols-2 grid-rows-2")}
+      className={cn("grid gap-[1px] w-3.5 h-3", GRID_CLASS[n])}
       aria-hidden
     >
       {Array.from({ length: n }, (_, i) => (
@@ -33,13 +50,14 @@ function LayoutIcon({ n }: { n: ChartLayout }) {
 }
 
 export function LayoutPicker({ layout, onChange }: { layout: ChartLayout; onChange: (l: ChartLayout) => void }) {
+  const { linked, toggle } = useCrosshairLink();
   return (
     <div className="hidden md:flex items-center rounded border border-border overflow-hidden" role="group" aria-label="Chart layout">
-      {([1, 2, 4] as const).map((n) => (
+      {CHART_LAYOUTS.map((n) => (
         <button
           key={n}
           onClick={() => onChange(n)}
-          title={n === 1 ? "Single chart" : n === 2 ? "Two charts side by side" : "Four charts (2×2)"}
+          title={LAYOUT_TITLE[n]}
           aria-label={`${n} chart${n > 1 ? "s" : ""}`}
           aria-pressed={layout === n}
           className={cn(
@@ -50,6 +68,20 @@ export function LayoutPicker({ layout, onChange }: { layout: ChartLayout; onChan
           <LayoutIcon n={n} />
         </button>
       ))}
+      {layout > 1 && (
+        <button
+          onClick={toggle}
+          title={linked ? "Crosshair linked across charts (click to unlink)" : "Link the crosshair across charts"}
+          aria-label="Link crosshair"
+          aria-pressed={linked}
+          className={cn(
+            "px-1.5 py-1 border-l border-border",
+            linked ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+          )}
+        >
+          <Crosshair className="h-3 w-3" />
+        </button>
+      )}
     </div>
   );
 }
@@ -68,16 +100,9 @@ export function ChartGrid({
   /** The main chart (pane 1). */
   main: ReactNode;
 }) {
-  const extra = layout === 4 ? 3 : layout === 2 ? 1 : 0;
+  const extra = layout - 1;
   return (
-    <div
-      className={cn(
-        "absolute inset-0 grid gap-px bg-border",
-        layout === 1 && "grid-cols-1",
-        layout === 2 && "grid-cols-2",
-        layout === 4 && "grid-cols-2 grid-rows-2",
-      )}
-    >
+    <div className={cn("absolute inset-0 grid gap-px bg-border", GRID_CLASS[layout])}>
       <div className="relative min-w-0 min-h-0 bg-background">{main}</div>
       {panes.slice(0, extra).map((pane, i) => (
         <div key={i} className="relative min-w-0 min-h-0 bg-background">

@@ -29,10 +29,7 @@ import {
 import { useChartPreferences } from "../../hooks/useChartPreferences.ts";
 import { BandsIndicator } from "../../lib/chart-plugins/bands-indicator/bands-indicator.ts";
 import { DeltaTooltipPrimitive } from "../../lib/chart-plugins/delta-tooltip/delta-tooltip.ts";
-import {
-  detectCrossings,
-  playAlertBeep,
-} from "../../lib/chart-plugins/drawing-tools/line-alerts.ts";
+import { detectCrossings } from "../../lib/chart-plugins/drawing-tools/line-alerts.ts";
 import { DrawingToolsManager } from "../../lib/chart-plugins/drawing-tools/manager.ts";
 import { CrosshairHighlightPrimitive } from "../../lib/chart-plugins/highlight-bar-crosshair/highlight-bar-crosshair.ts";
 import { SessionBreaks } from "../../lib/chart-plugins/session-breaks/session-breaks.ts";
@@ -43,6 +40,7 @@ import { cn } from "../../lib/utils.ts";
 import { api } from "../../services/api.ts";
 import { queryKeys } from "../../services/queries.ts";
 import type { Candle, Order, Position, Symbol } from "../../services/schemas.ts";
+import { fireAlert } from "../../services/alerts/notify.ts";
 import { toast } from "../../services/toast.ts";
 import {
   CHART_COLORS,
@@ -78,6 +76,7 @@ import { AnchoredVwapStudy } from "../../lib/chart-plugins/studies/avwap.ts";
 import { HtfCandlesStudy } from "../../lib/chart-plugins/studies/htfCandles.ts";
 import type { StudyContext } from "../../lib/chart-plugins/studies/base.ts";
 import type { Bar } from "../../lib/studies/bars.ts";
+import { barIndexAt, publishCrosshair, subscribeCrosshair } from "../../lib/crosshairSync.ts";
 import {
   formatCountdown,
   getCandleBucketTime,
@@ -1172,6 +1171,11 @@ export function ChartPanel({
   // loader always fetches the active TF (the chart is no longer recreated on
   // TF change — see the TF-change effect below).
   const timeframeRef = useRef(timeframe);
+  const symbolRef = useRef(selectedSymbol);
+  useEffect(() => {
+    symbolRef.current = selectedSymbol;
+  }, [selectedSymbol]);
+  const crosshairSyncCleanupRef = useRef<(() => void) | null>(null);
   const chartPluginsRef = useRef<ISeriesPrimitive<Time>[]>([]);
   const bidLineRef = useRef<IPriceLine | null>(null);
   const askLineRef = useRef<IPriceLine | null>(null);
@@ -1290,6 +1294,10 @@ export function ChartPanel({
     accountEquityRef.current = accountEquity;
     drawingManagerRef.current?.setAccountEquity(accountEquity);
   }, [accountEquity]);
+  const contractSize = symbolInfo?.contractSize ?? 1;
+  useEffect(() => {
+    drawingManagerRef.current?.setContractSize(contractSize);
+  }, [contractSize, chartEpoch]);
   useEffect(() => {
     const refresh = () => {
       styleDefaultsRef.current = getStyleDefaults();
@@ -1605,8 +1613,43 @@ export function ChartPanel({
     });
     volumeSeriesRef.current = volumeSeries;
 
+    // Linked crosshair: publish moves made with the mouse here, follow the
+    // ones made on the other charts.
+    const syncSource = {};
+    let driving = false;
+    const unsubscribeSync = subscribeCrosshair((msg) => {
+      if (msg.source === syncSource) return;
+      if (msg.time == null) {
+        chart.clearCrosshairPosition();
+        return;
+      }
+      const bars = candleSeries.data() as CandlestickData<Time>[];
+      const i = barIndexAt(
+        bars.map((b) => b.time as number),
+        msg.time,
+      );
+      const bar = bars[i];
+      if (!bar) {
+        chart.clearCrosshairPosition();
+        return;
+      }
+      const price = msg.symbol === symbolRef.current ? msg.price : bar.close;
+      chart.setCrosshairPosition(price, bar.time, candleSeries);
+    });
+    crosshairSyncCleanupRef.current = unsubscribeSync;
+
     // Subscribe to crosshair move for OHLCV legend
     chart.subscribeCrosshairMove((param) => {
+      if (param.sourceEvent && param.time != null && param.point) {
+        const price = candleSeries.coordinateToPrice(param.point.y);
+        if (price != null) {
+          driving = true;
+          publishCrosshair({ source: syncSource, symbol: symbolRef.current, time: param.time as number, price });
+        }
+      } else if (driving && !param.point) {
+        driving = false;
+        publishCrosshair({ source: syncSource, symbol: symbolRef.current, time: null, price: 0 });
+      }
       if (!param?.time) {
         restoreLegendOnLeave(legendRestoredRef, lastCandleRef, legendVolRef, setLegend);
         return;
@@ -1703,6 +1746,8 @@ export function ChartPanel({
       drawingManagerRef.current = null;
       setSelectedDrawingIds([]);
       setShowDrawingSettings(false);
+      crosshairSyncCleanupRef.current?.();
+      crosshairSyncCleanupRef.current = null;
       chart.remove();
       chartRef.current = null;
       candleSeriesRef.current = null;
@@ -1923,11 +1968,11 @@ export function ChartPanel({
     const nowSec = Math.floor(tick.timestamp / 1000);
     const crossed = detectCrossings(drawingsRef.current, prev, mid, nowSec, alertFiredRef.current);
     for (const d of crossed) {
-      toast.info(
-        "Price alert",
-        d.alertMessage ?? `${selectedSymbol} crossed your ${d.type} @ ${mid.toFixed(pipDigits)}`,
-      );
-      playAlertBeep();
+      fireAlert({
+        key: `line:${d.id}`,
+        title: `Alert line: ${selectedSymbol}`,
+        body: d.alertMessage ?? `${selectedSymbol} crossed your ${d.type} @ ${mid.toFixed(pipDigits)}`,
+      });
     }
   }, [tick, selectedSymbol, pipDigits]);
 

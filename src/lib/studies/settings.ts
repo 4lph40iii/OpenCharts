@@ -18,6 +18,8 @@ export interface StudySettings {
   range: { period: number; mult: number; maxRunAtr: number };
   avwap: { anchors: Record<string, number>; picking: boolean; band1: boolean; band2: boolean };
   htf: { timeframe: "auto" | "15m" | "1h" | "4h" | "1d" | "1w"; count: number };
+  /** Alert when a study prints a new signal (toast, notification, Discord). */
+  alerts: { trend: boolean; range: boolean; rsiDiv: boolean };
 }
 
 export const STUDY_SETTINGS_KEY = "oc:study-settings:v1";
@@ -30,6 +32,7 @@ export const DEFAULT_STUDY_SETTINGS: StudySettings = {
   range: { period: 50, mult: 2.5, maxRunAtr: 1.5 },
   avwap: { anchors: {}, picking: false, band1: true, band2: true },
   htf: { timeframe: "auto", count: 5 },
+  alerts: { trend: false, range: false, rsiDiv: false },
 };
 
 function load(): StudySettings {
@@ -43,6 +46,7 @@ function load(): StudySettings {
     // Picking an anchor never survives a reload.
     avwap: { ...DEFAULT_STUDY_SETTINGS.avwap, ...saved.avwap, picking: false },
     htf: { ...DEFAULT_STUDY_SETTINGS.htf, ...saved.htf },
+    alerts: { ...DEFAULT_STUDY_SETTINGS.alerts, ...saved.alerts },
   };
 }
 

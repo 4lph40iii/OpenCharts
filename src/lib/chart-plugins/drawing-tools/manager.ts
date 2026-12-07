@@ -229,6 +229,10 @@ export class DrawingToolsManager {
     this.primitive.setAccountEquity(equity);
   }
 
+  setContractSize(size: number): void {
+    this.primitive.setContractSize(size);
+  }
+
   /**
    * Re-point the manager at a new timeframe without recreating it. The chart
    * and drawing primitive stay alive (so drawings never blink out on a TF

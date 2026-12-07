@@ -113,6 +113,7 @@ export class DrawingsPrimitive extends PluginBase {
   private _hoveredId: string | null = null;
   private _intervalSec = 60;
   private _accountEquity = 0;
+  private _contractSize = 1;
   private readonly _paneViews = [new DrawingsPaneView(this)];
   private _axisViews: PriceAxisLabelView[] = [];
 
@@ -145,10 +146,19 @@ export class DrawingsPrimitive extends PluginBase {
     this.requestUpdate();
   }
 
+  /** Units per lot of the chart's symbol, so the size readout is in lots. */
+  setContractSize(size: number): void {
+    const v = Number.isFinite(size) && size > 0 ? size : 1;
+    if (this._contractSize === v) return;
+    this._contractSize = v;
+    this.requestUpdate();
+  }
+
   /** Account context the position tool reads for its $-risk / size readout. */
   drawInfo(): DrawCtxInfo {
     return {
       accountEquity: this._accountEquity,
+      contractSize: this._contractSize,
       priceFormat: (p: number) => this.series.priceFormatter().format(p),
     };
   }

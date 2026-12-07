@@ -14,6 +14,15 @@ export class RangeFilterStudy extends StudyPrimitive {
   protected compute(bars: readonly Bar[]): void {
     const s = useStudySettings.getState().settings.range;
     this.r = rangeFilter(bars.slice(0, Math.max(0, bars.length - 1)), s);
+    const last = this.r.signals[this.r.signals.length - 1];
+    this.announce(
+      useStudySettings.getState().settings.alerts.range,
+      "Range filter",
+      last && {
+        index: last.index,
+        text: `${last.side === "buy" ? "BUY" : "SELL"} at ${last.price}${last.stop != null ? `, stop ${last.stop}` : ""}`,
+      },
+    );
   }
 
   protected draw(d: DrawContext): void {

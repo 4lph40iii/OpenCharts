@@ -3,7 +3,8 @@ import { safeStorage } from "../../lib/safe-storage.ts";
 import { TIMEFRAMES, type Timeframe } from "./constants.ts";
 
 /** Which charts are on screen, saved per device. */
-export type ChartLayout = 1 | 2 | 4;
+export type ChartLayout = 1 | 2 | 4 | 6 | 8;
+export const CHART_LAYOUTS: readonly ChartLayout[] = [1, 2, 4, 6, 8];
 
 export interface PaneConfig {
   timeframe: Timeframe;
@@ -13,7 +14,7 @@ export interface PaneConfig {
 
 export interface LayoutState {
   layout: ChartLayout;
-  /** Settings for panes 2–4 (pane 1 is the main chart). */
+  /** Settings for panes 2–8 (pane 1 is the main chart). */
   panes: PaneConfig[];
 }
 
@@ -22,12 +23,16 @@ const DEFAULT_PANES: PaneConfig[] = [
   { timeframe: "1h", symbol: null },
   { timeframe: "4h", symbol: null },
   { timeframe: "1d", symbol: null },
+  { timeframe: "5m", symbol: null },
+  { timeframe: "15m", symbol: null },
+  { timeframe: "30m", symbol: null },
+  { timeframe: "1w", symbol: null },
 ];
 
 export function parseLayoutState(raw: string | null): LayoutState {
   try {
     const v = raw ? (JSON.parse(raw) as Partial<LayoutState>) : null;
-    const layout = v?.layout === 2 || v?.layout === 4 ? v.layout : 1;
+    const layout = CHART_LAYOUTS.includes(v?.layout as ChartLayout) ? (v!.layout as ChartLayout) : 1;
     const panes = DEFAULT_PANES.map((d, i) => {
       const p = v?.panes?.[i];
       return {

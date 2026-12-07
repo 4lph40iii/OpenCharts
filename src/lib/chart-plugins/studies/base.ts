@@ -12,6 +12,7 @@ import type {
 import type { Bar } from "../../studies/bars.ts";
 import { useStudySettings, type StudySettings } from "../../studies/settings.ts";
 import { PluginBase } from "../plugin-base.ts";
+import { fireAlert } from "../../../services/alerts/notify.ts";
 
 /** What a study needs from the chart it sits on. */
 export interface StudyContext {
@@ -61,6 +62,14 @@ class StudyView implements ISeriesPrimitivePaneView {
   }
 }
 
+function tfLabel(sec: number): string {
+  if (sec % 604_800 === 0) return `${sec / 604_800}w`;
+  if (sec % 86_400 === 0) return `${sec / 86_400}d`;
+  if (sec % 3_600 === 0) return `${sec / 3_600}h`;
+  if (sec % 60 === 0) return `${sec / 60}m`;
+  return `${sec}s`;
+}
+
 /**
  * Base for chart studies: reads the candles (and volume) off the series,
  * recomputes when they or the study settings change, and gives subclasses a
@@ -72,6 +81,8 @@ export abstract class StudyPrimitive extends PluginBase {
   private frame: number | null = null;
   private unsubSettings: (() => void) | null = null;
   private lastSig = "";
+  /** Bar time of the newest signal already seen, for signal alerts. */
+  private announced: number | null = null;
 
   constructor(
     protected readonly context: StudyContext,
@@ -128,6 +139,31 @@ export abstract class StudyPrimitive extends PluginBase {
     };
     if (typeof requestAnimationFrame === "undefined") run();
     else this.frame = requestAnimationFrame(run);
+  }
+
+  /**
+   * Alert once on a new signal: the first call with data only records the
+   * newest signal (so loading the chart does not fire old ones); later, a
+   * signal on a newer bar fires an alert when `enabled`.
+   */
+  protected announce(enabled: boolean, study: string, latest: { index: number; text: string } | undefined): void {
+    if (this.bars.length === 0) return;
+    const time = latest ? this.bars[latest.index]?.time : undefined;
+    if (this.announced === null) {
+      this.announced = time ?? 0;
+      return;
+    }
+    if (time == null || time <= this.announced) return;
+    this.announced = time;
+    // Signals are on closed bars; anything older than the last few is history.
+    if (!enabled || latest!.index < this.bars.length - 3) return;
+    const sym = this.context.symbol ?? "";
+    const tf = tfLabel(this.context.barSeconds);
+    fireAlert({
+      key: `study:${study}:${sym}:${this.context.barSeconds}:${time}`,
+      title: `${study}: ${sym} ${tf}`,
+      body: latest!.text,
+    });
   }
 
   private hasSeries(): boolean {

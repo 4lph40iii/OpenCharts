@@ -1,8 +1,7 @@
 import { create } from "zustand";
-import { playAlertBeep } from "../../lib/chart-plugins/drawing-tools/line-alerts.ts";
 import { safeStorage } from "../../lib/safe-storage.ts";
 import { subscribeChannel } from "../demo/bus.ts";
-import { toast } from "../toast.ts";
+import { fireAlert } from "./notify.ts";
 
 /**
  * Saved price alerts: "tell me when GOLD goes above 2400". They are kept on
@@ -127,23 +126,9 @@ export function alertsHit(alerts: readonly PriceAlert[], symbol: string, price: 
 }
 
 function notify(alert: PriceAlert, price: number, digits: number) {
-  const title = `${alert.symbol} ${alert.condition === "above" ? "≥" : "≤"} ${alert.price}`;
+  const title = `Price alert: ${alert.symbol} ${alert.condition === "above" ? "≥" : "≤"} ${alert.price}`;
   const body = `Price ${price.toFixed(digits)}${alert.note ? ` — ${alert.note}` : ""}`;
-  toast.info(`Price alert: ${title}`, body);
-  playAlertBeep();
-  // A system notification too, when the tab is in the background and allowed.
-  try {
-    if (
-      typeof Notification !== "undefined" &&
-      Notification.permission === "granted" &&
-      typeof document !== "undefined" &&
-      document.visibilityState === "hidden"
-    ) {
-      new Notification(title, { body, tag: alert.id });
-    }
-  } catch {
-    /* notifications unavailable */
-  }
+  fireAlert({ key: `price:${alert.id}`, title, body });
 }
 
 /** Decimal places to show for a price, from the alert's own price. */

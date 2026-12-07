@@ -1,4 +1,5 @@
 import type { Bar } from "../../studies/bars.ts";
+import { useStudySettings } from "../../studies/settings.ts";
 import { type Divergence, rsiDivergences, rsiOf } from "../../studies/signals.ts";
 import { type DrawContext, drawTag, StudyPrimitive, type StudyContext } from "./base.ts";
 
@@ -12,6 +13,12 @@ export class RsiDivergenceStudy extends StudyPrimitive {
 
   protected compute(bars: readonly Bar[]): void {
     this.divs = rsiDivergences(bars, rsiOf(bars, 14)).slice(-30);
+    const last = this.divs[this.divs.length - 1];
+    this.announce(
+      useStudySettings.getState().settings.alerts.rsiDiv,
+      "RSI divergence",
+      last && { index: last.to, text: `${last.kind === "bull" ? "Bullish" : "Bearish"} divergence at ${last.priceTo}` },
+    );
   }
 
   protected draw(d: DrawContext): void {

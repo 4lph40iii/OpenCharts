@@ -368,12 +368,47 @@ function positionReadout(d: DrawingLine, info: DrawCtxInfo): string[] {
     `T ${info.priceFormat(d.targetPrice)}  ${signPct(d.targetPrice, d.price)}`,
     `S ${info.priceFormat(d.stopPrice)}  ${signPct(d.stopPrice, d.price)}`,
   ];
-  if (info.accountEquity > 0 && risk > 0) {
-    const riskAmt = (info.accountEquity * (d.riskPct ?? 1)) / 100;
-    const qty = riskAmt / risk;
-    lines.push(`Risk $${riskAmt.toFixed(0)} · Qty ${qty >= 100 ? qty.toFixed(0) : qty.toFixed(2)}`);
+  const sizing = positionSizing(info.accountEquity, d.riskPct ?? 1, risk, reward, info.contractSize ?? 1);
+  if (sizing) {
+    lines.push(`Risk ${fmtMoney(sizing.riskAmt)} · Reward ${fmtMoney(sizing.rewardAmt)}`);
+    lines.push(
+      sizing.lots != null
+        ? `Size ${fmtQty(sizing.lots)} lots (${fmtQty(sizing.units)} units)`
+        : `Qty ${fmtQty(sizing.units)}`,
+    );
   }
   return lines;
+}
+
+/**
+ * Size for the position tool: risking `riskPct` of `equity` with the stop
+ * `risk` price away. `contractSize` is the units in one lot; above 1 the size
+ * is also given in lots (forex, metals, indices).
+ */
+export function positionSizing(
+  equity: number,
+  riskPct: number,
+  risk: number,
+  reward: number,
+  contractSize: number,
+): { riskAmt: number; rewardAmt: number; units: number; lots: number | null } | null {
+  if (!(equity > 0) || !(risk > 0) || !(riskPct > 0)) return null;
+  const riskAmt = (equity * riskPct) / 100;
+  const units = riskAmt / risk;
+  return {
+    riskAmt,
+    rewardAmt: units * reward,
+    units,
+    lots: contractSize > 1 ? units / contractSize : null,
+  };
+}
+
+function fmtMoney(v: number): string {
+  return `$${v >= 1000 ? Math.round(v).toLocaleString("en-US") : v.toFixed(2)}`;
+}
+
+function fmtQty(v: number): string {
+  return v >= 100 ? Math.round(v).toLocaleString("en-US") : v >= 1 ? v.toFixed(2) : v.toPrecision(2);
 }
 
 function signPct(v: number, entry: number): string {

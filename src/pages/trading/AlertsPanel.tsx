@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Bell, BellRing, RotateCcw, Trash2 } from "lucide-react";
+import { Bell, BellRing, RotateCcw, Send, Trash2 } from "lucide-react";
 import { cn } from "../../lib/utils.ts";
 import {
   conditionFor,
@@ -8,6 +8,7 @@ import {
   type PriceAlert,
 } from "../../services/alerts/priceAlerts.ts";
 import type { Symbol } from "../../services/schemas.ts";
+import { isDiscordWebhook, sendDiscord, useAlertDelivery } from "../../services/alerts/notify.ts";
 import { toast } from "../../services/toast.ts";
 import { getPipDigits } from "./utils.ts";
 
@@ -16,6 +17,109 @@ type Tick = { bid: number; ask: number };
 function label(symbols: readonly Symbol[], name: string): string {
   const s = symbols.find((x) => x.name === name);
   return s?.displayName && s.displayName !== name ? s.displayName : name;
+}
+
+/** How alerts reach the trader: sound, system notifications, Discord. */
+function DeliverySettings() {
+  const d = useAlertDelivery();
+  const [hook, setHook] = useState(d.discordWebhook);
+  const [perm, setPerm] = useState(() =>
+    typeof Notification === "undefined" ? "unsupported" : Notification.permission,
+  );
+  const hookValid = hook.trim() === "" || isDiscordWebhook(hook);
+
+  const saveHook = () => {
+    if (!hookValid) {
+      toast.warning("Discord webhook", "Paste a Discord webhook URL (https://discord.com/api/webhooks/…)");
+      return;
+    }
+    d.update({ discordWebhook: hook.trim() });
+    toast.success("Discord webhook", hook.trim() ? "Saved: alerts will also post to Discord" : "Removed");
+  };
+  const test = async () => {
+    const ok = await sendDiscord(hook.trim(), { title: "OpenCharts test alert", body: "Alerts from your charts will arrive here." });
+    if (ok) toast.success("Discord webhook", "Test message sent");
+    else toast.error("Discord webhook", "Discord did not accept the message. Check the URL.");
+  };
+
+  return (
+    <details className="border-b border-border text-xs" data-testid="alert-delivery">
+      <summary className="px-3 py-2 cursor-pointer text-muted-foreground hover:text-foreground select-none">
+        Delivery: sound{d.system !== "off" ? ", notifications" : ""}
+        {d.discordWebhook ? ", Discord" : ""}
+      </summary>
+      <div className="px-3 pb-3 space-y-2">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={d.sound} onChange={(e) => d.update({ sound: e.target.checked })} />
+          Play a sound
+        </label>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground">System notification</span>
+            <select
+              aria-label="System notification"
+              value={d.system}
+              onChange={(e) => d.update({ system: e.target.value as typeof d.system })}
+              className="h-6 text-[11px] flex-1"
+            >
+              <option value="off">Off</option>
+              <option value="background">Only when tab is hidden</option>
+              <option value="always">Always</option>
+            </select>
+          </div>
+          {perm === "default" && d.system !== "off" && (
+            <button
+              className="text-[10px] text-primary hover:underline"
+              onClick={() => void Notification.requestPermission().then(setPerm)}
+            >
+              Allow notifications in this browser
+            </button>
+          )}
+          {perm === "denied" && d.system !== "off" && (
+            <p className="text-[10px] text-warning">
+              Notifications are blocked for this site. Allow them in the browser's site settings.
+            </p>
+          )}
+        </div>
+        <div className="space-y-1">
+          <label className="text-muted-foreground" htmlFor="discord-webhook">
+            Discord webhook (optional)
+          </label>
+          <div className="flex gap-1">
+            <input
+              id="discord-webhook"
+              type="url"
+              placeholder="https://discord.com/api/webhooks/…"
+              value={hook}
+              onChange={(e) => setHook(e.target.value)}
+              className={cn("flex-1 min-w-0 h-7 text-[11px] font-mono", !hookValid && "border-sell")}
+            />
+            <button
+              type="button"
+              onClick={saveHook}
+              className="px-2 h-7 rounded bg-secondary hover:bg-secondary/80 text-[11px]"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => void test()}
+              disabled={!hook.trim() || !hookValid}
+              className="px-2 h-7 rounded bg-secondary hover:bg-secondary/80 disabled:opacity-40"
+              title="Send a test message"
+              aria-label="Send a test message to Discord"
+            >
+              <Send className="h-3 w-3" />
+            </button>
+          </div>
+          <p className="text-[10px] text-muted-foreground leading-snug">
+            In Discord: channel settings → Integrations → Webhooks → New webhook → Copy URL. The URL stays on
+            this device and is only sent to Discord. Alerts post while this app is open.
+          </p>
+        </div>
+      </div>
+    </details>
+  );
 }
 
 /**
@@ -40,9 +144,6 @@ export function AlertsPanel({
   const [price, setPrice] = useState("");
   const [condition, setCondition] = useState<AlertCondition | "auto">("auto");
   const [note, setNote] = useState("");
-  const [notifPerm, setNotifPerm] = useState(() =>
-    typeof Notification === "undefined" ? "unsupported" : Notification.permission,
-  );
 
   const mid = (name: string) => {
     const t = ticks[name];
@@ -132,16 +233,9 @@ export function AlertsPanel({
     <div className="flex flex-col h-full" data-testid="alerts-panel">
       <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-secondary">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Price Alerts</h3>
-        {notifPerm === "default" && (
-          <button
-            className="text-[10px] text-primary hover:underline"
-            onClick={() => void Notification.requestPermission().then(setNotifPerm)}
-            title="Get a system notification when an alert fires while this tab is in the background"
-          >
-            Enable notifications
-          </button>
-        )}
       </div>
+
+      <DeliverySettings />
 
       <form onSubmit={submit} className="p-3 space-y-2 border-b border-border">
         <select
@@ -194,8 +288,8 @@ export function AlertsPanel({
           Add alert
         </button>
         <p className="text-[10px] text-muted-foreground leading-snug">
-          Alerts are saved on this device and fire while the app is open. Tip: right-click the chart to
-          drop an alert line at a price.
+          Alerts are saved on this device and fire while the app is open. You can also alert on a
+          drawing (select it → bell icon) or on study signals (Chart Plugins → 🔕 Alert me).
         </p>
       </form>
 

@@ -49,6 +49,8 @@ import {
 } from "./constants.ts";
 import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
 import { isHlMarketData } from "../../hyperliquid/ui/mode.ts";
+import { LayoutPicker } from "./MultiChart.tsx";
+import type { ChartLayout } from "./useChartLayout.ts";
 import { ReplayHUD } from "./ReplayHUD.tsx";
 import { getPipDigits } from "./utils.ts";
 
@@ -104,6 +106,8 @@ export interface ChartToolbarProps {
   onCycleMagnet?: () => void;
   stayInDrawingMode?: boolean;
   onToggleStayInDrawingMode?: () => void;
+  chartLayout?: ChartLayout;
+  onChartLayout?: (layout: ChartLayout) => void;
 }
 
 export function ChartToolbar({
@@ -136,6 +140,8 @@ export function ChartToolbar({
   onCycleMagnet,
   stayInDrawingMode = false,
   onToggleStayInDrawingMode,
+  chartLayout,
+  onChartLayout,
 }: ChartToolbarProps) {
   const [showSymbolSearch, setShowSymbolSearch] = useState(false);
   const [symbolFilter, setSymbolFilter] = useState("");
@@ -392,6 +398,12 @@ export function ChartToolbar({
 
       {/* Right Panel Toggles */}
       <div className="hidden md:flex items-center gap-0.5">
+        {chartLayout && onChartLayout && (
+          <>
+            <LayoutPicker layout={chartLayout} onChange={onChartLayout} />
+            <div className="h-4 border-l border-border mx-1" />
+          </>
+        )}
         <ToolButton
           icon={ArrowUpDown}
           tooltip="Order Panel"
@@ -419,12 +431,15 @@ export function ChartToolbar({
             onClick={() => onRightPanel("news")}
           />
         )}
-        <ToolButton
-          icon={Star}
-          tooltip="TradingView Analysis"
-          active={showRightPanel && rightPanel === "tv-analysis"}
-          onClick={() => onRightPanel("tv-analysis")}
-        />
+        {/* TradingView's embed is blocked by the live-data CSP. */}
+        {!isHlMarketData() && (
+          <ToolButton
+            icon={Star}
+            tooltip="TradingView Analysis"
+            active={showRightPanel && rightPanel === "tv-analysis"}
+            onClick={() => onRightPanel("tv-analysis")}
+          />
+        )}
         <div className="h-4 border-l border-border mx-1" />
         <button
           onClick={onToggleRightPanel}

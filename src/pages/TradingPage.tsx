@@ -17,6 +17,8 @@ import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
 import { OrderPanel } from "./trading/OrderPanel.tsx";
 import { ReplayScrubber } from "./trading/ReplayScrubber.tsx";
 import { WatchlistPanel } from "./trading/WatchlistPanel.tsx";
+import { ChartGrid } from "./trading/MultiChart.tsx";
+import { useChartLayout } from "./trading/useChartLayout.ts";
 
 /**
  * The default terminal layout.
@@ -154,6 +156,9 @@ export function TradingPage() {
     [activeIndicators, toggleIndicator],
   );
   const ticks = useTradingStore((s) => s.ticks);
+  const chartLayout = useChartLayout();
+  // Replay drives one chart; extra panes would show live data beside it.
+  const effectiveLayout = isReplaying ? 1 : chartLayout.layout;
 
   return (
 
@@ -201,6 +206,8 @@ export function TradingPage() {
         onToggleStayInDrawingMode={() =>
           updateChartPreferences({ stayInDrawingMode: !chartPrefs.stayInDrawingMode })
         }
+        chartLayout={chartLayout.layout}
+        onChartLayout={chartLayout.setLayout}
       />
 
       <MarketClosedBanner symbolInfo={symbolInfo} />
@@ -211,39 +218,46 @@ export function TradingPage() {
         <div className="flex flex-col flex-1 min-w-0">
           {/* Chart Area */}
           <div className="flex-1 min-h-[200px] relative">
-            <ChartPanel
-              candles={replayCandles ?? candles ?? []}
-              selectedSymbol={selectedSymbol}
-              timeframe={replayCandles ? "1m" : timeframe}
-              isDark={isDark}
-              activeIndicators={activeIndicators}
-              drawingTool={drawingTool}
-              drawings={drawings}
-              onAddDrawing={addDrawing}
-              onUpdateDrawing={updateDrawing}
-              onRemoveDrawing={removeDrawing}
-              onDrawingComplete={() => setDrawingTool("none")}
-              onDrawingToolSelect={setDrawingTool}
-              onUndoDrawing={undoDrawing}
-              onRedoDrawing={redoDrawing}
-              magnetMode={chartPrefs.magnetMode}
-              stayInDrawingMode={chartPrefs.stayInDrawingMode}
-              positions={chartPositions}
-              orders={chartOrders}
-              tick={replayCandles ? undefined : tick}
-              liveCandle={replayCandles ? undefined : liveCandle}
-              pipDigits={pipDigits}
-              symbolInfo={symbolInfo}
-              onModifyPosition={handleChartModifyPosition}
-              replayTradeEvents={replayTradeEvents}
-              isReplaying={isReplaying}
-              activePlugins={activePlugins}
-              onTogglePlugin={handleTogglePlugin}
-              accountEquity={account?.equity ?? account?.balance ?? 0}
-              accountId={activeAccountId}
-              onQuickOrder={handleQuickOrder}
-              onClearDrawings={clearDrawings}
-              onClearIndicators={handleClearIndicators}
+            <ChartGrid
+              layout={effectiveLayout}
+              panes={chartLayout.panes}
+              onPaneChange={chartLayout.setPane}
+              main={
+                <ChartPanel
+                  candles={replayCandles ?? candles ?? []}
+                  selectedSymbol={selectedSymbol}
+                  timeframe={replayCandles ? "1m" : timeframe}
+                  isDark={isDark}
+                  activeIndicators={activeIndicators}
+                  drawingTool={drawingTool}
+                  drawings={drawings}
+                  onAddDrawing={addDrawing}
+                  onUpdateDrawing={updateDrawing}
+                  onRemoveDrawing={removeDrawing}
+                  onDrawingComplete={() => setDrawingTool("none")}
+                  onDrawingToolSelect={setDrawingTool}
+                  onUndoDrawing={undoDrawing}
+                  onRedoDrawing={redoDrawing}
+                  magnetMode={chartPrefs.magnetMode}
+                  stayInDrawingMode={chartPrefs.stayInDrawingMode}
+                  positions={chartPositions}
+                  orders={chartOrders}
+                  tick={replayCandles ? undefined : tick}
+                  liveCandle={replayCandles ? undefined : liveCandle}
+                  pipDigits={pipDigits}
+                  symbolInfo={symbolInfo}
+                  onModifyPosition={handleChartModifyPosition}
+                  replayTradeEvents={replayTradeEvents}
+                  isReplaying={isReplaying}
+                  activePlugins={activePlugins}
+                  onTogglePlugin={handleTogglePlugin}
+                  accountEquity={account?.equity ?? account?.balance ?? 0}
+                  accountId={activeAccountId}
+                  onQuickOrder={handleQuickOrder}
+                  onClearDrawings={clearDrawings}
+                  onClearIndicators={handleClearIndicators}
+                />
+              }
             />
           </div>
 

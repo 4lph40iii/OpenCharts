@@ -40,6 +40,33 @@ function Loading() {
   );
 }
 
+/**
+ * Shown when live prices cannot be reached. Usually a browser shield or
+ * ad-blocker, a VPN, or a network that blocks api.hyperliquid.xyz.
+ */
+function LivePricesUnreachable() {
+  return (
+    <div className="mt-4 max-w-md space-y-2 text-xs text-muted-foreground">
+      <p>
+        Your browser could not reach the live price server (api.hyperliquid.xyz). This is usually
+        caused by Brave Shields or an ad-blocker (turn it off for this site), a VPN, or a network
+        that blocks it.
+      </p>
+      <button
+        type="button"
+        onClick={() => {
+          safeStorage.setItem(DATA_SOURCE_KEY, "demo");
+          window.location.reload();
+        }}
+        className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90"
+      >
+        Use offline demo prices instead
+      </button>
+      <p>You can switch back to live prices later from the wallet menu at the top right.</p>
+    </div>
+  );
+}
+
 function BinanceOrDemo() {
   const lazyChoice = choice === "binance" || choice === "paper";
   const [adapter, setAdapter] = useState<OpenChartsAdapter | null>(() =>
@@ -64,7 +91,10 @@ function BinanceOrDemo() {
 
   if (!adapter) return <Loading />;
   return (
-    <OpenChartsProvider adapter={adapter}>
+    <OpenChartsProvider
+      adapter={adapter}
+      bootErrorExtra={choice === "paper" ? <LivePricesUnreachable /> : undefined}
+    >
       <Terminal />
     </OpenChartsProvider>
   );

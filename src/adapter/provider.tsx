@@ -34,6 +34,8 @@ export interface OpenChartsProviderProps {
   children: ReactNode;
   /** Shown while the adapter's instruments and accounts load. */
   fallback?: ReactNode;
+  /** Extra help or actions shown under the boot error (e.g. "use offline data"). */
+  bootErrorExtra?: ReactNode;
   /** Extra classes for the scoping element, e.g. to size it. */
   className?: string;
   style?: CSSProperties;
@@ -129,7 +131,15 @@ function DefaultFallback() {
   );
 }
 
-function BootError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+function BootError({
+  error,
+  onRetry,
+  extra,
+}: {
+  error: Error;
+  onRetry: () => void;
+  extra?: ReactNode;
+}) {
   return (
     <div
       role="alert"
@@ -144,6 +154,7 @@ function BootError({ error, onRetry }: { error: Error; onRetry: () => void }) {
       >
         Retry
       </button>
+      {extra}
     </div>
   );
 }
@@ -151,17 +162,23 @@ function BootError({ error, onRetry }: { error: Error; onRetry: () => void }) {
 function Runtime({
   adapter,
   fallback,
+  bootErrorExtra,
   children,
 }: {
   adapter: OpenChartsAdapter;
   fallback: ReactNode;
+  bootErrorExtra?: ReactNode;
   children: ReactNode;
 }) {
   const [attempt, setAttempt] = useState(0);
   const boot = useBoot(adapter, attempt);
 
   if (boot.status === "error") {
-    return <BootError error={boot.error} onRetry={() => setAttempt((n) => n + 1)} />;
+    return <BootError
+        error={boot.error}
+        onRetry={() => setAttempt((n) => n + 1)}
+        extra={bootErrorExtra}
+      />;
   }
   if (boot.status === "loading") return <>{fallback}</>;
   return <>{children}</>;
@@ -171,6 +188,7 @@ export function OpenChartsProvider({
   adapter,
   children,
   fallback = <DefaultFallback />,
+  bootErrorExtra,
   className,
   style,
   queryClient,
@@ -204,7 +222,7 @@ export function OpenChartsProvider({
             <>
               <MarketDataBridge />
               <ErrorBoundary>
-                <Runtime adapter={adapter} fallback={fallback}>
+                <Runtime adapter={adapter} fallback={fallback} bootErrorExtra={bootErrorExtra}>
                   {children}
                 </Runtime>
               </ErrorBoundary>

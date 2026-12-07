@@ -305,6 +305,7 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
 
   const { data: candles = [] } = useCandles(selectedSymbol, timeframe, candleLimit, replayVersion);
   const { replayCandles, replayTradeEvents } = useReplayChartData(activeAccountId);
+  const replayTimeframe = useTradingStore((s) => s.replayTimeframe);
   useReplayPlayback(activeAccountId ?? "");
 
   const { data: positions = [] } = usePositions(activeAccountId);
@@ -452,6 +453,7 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
     liveCandle,
     replayCandles,
     replayTradeEvents,
+    replayTimeframe,
     isReplaying,
 
     chartPrefs,

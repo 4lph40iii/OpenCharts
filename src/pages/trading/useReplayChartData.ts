@@ -21,16 +21,16 @@ function sliceBufferToCursor(buf: TickBar[], cursorMs: number | null): Candle[] 
 }
 
 function emptySessionReason(data: ReplaySessionData, sessionDate: string): string {
-  return data.meta?.primarySymbol
-    ? `No 1m candle history stored for ${data.meta.primarySymbol} on ${sessionDate}`
-    : `No trading activity found on ${sessionDate}`;
+  const tf = data.meta?.timeframe ?? "1m";
+  return `No ${tf} history for ${data.meta?.primarySymbol ?? "this symbol"} from ${sessionDate}. ` +
+    "Pick a more recent date, or a higher timeframe to go further back.";
 }
 
 /**
- * Bridges a replay session into chart-ready data.
+ * Bridges a replay session into chart-ready data (on the replay's timeframe).
  *
  * - Focuses the chart on the session's primary symbol when replay starts.
- * - Slices the 1m tick buffer up to the playback cursor, so the chart reveals
+ * - Slices the bar buffer up to the playback cursor, so the chart reveals
  *   bars progressively as `useReplayPlayback` advances the cursor.
  * - Detects empty sessions (no trades / no stored candles for that day) and
  *   stops the replay with an explanatory toast instead of silently idling.
@@ -47,17 +47,21 @@ export function useReplayChartData(accountId: string | null): {
   const replayCursorTimestamp = useTradingStore((s) => s.replayCursorTimestamp);
   const setSelectedSymbol = useTradingStore((s) => s.setSelectedSymbol);
   const selectedSymbol = useTradingStore((s) => s.selectedSymbol);
+  const replayTimeframe = useTradingStore((s) => s.replayTimeframe);
 
   const { data } = useReplaySession(
     isReplaying ? accountId : null,
     replaySessionDate,
     selectedSymbol,
+    replayTimeframe,
   );
 
   // Focus the chart on the replayed symbol once the session loads.
   const replaySymbol = isReplaying ? (data?.meta?.primarySymbol ?? null) : null;
   useEffect(() => {
-    if (replaySymbol) setSelectedSymbol(replaySymbol);
+    if (replaySymbol && replaySymbol !== useTradingStore.getState().selectedSymbol) {
+      setSelectedSymbol(replaySymbol);
+    }
   }, [replaySymbol, setSelectedSymbol]);
 
   // Empty session — no positions that day, or no 1m history stored. Stop and
@@ -73,7 +77,7 @@ export function useReplayChartData(accountId: string | null): {
   // Progressive reveal: all 1m bars at or before the playback cursor.
   const replayCandles = useMemo<Candle[] | null>(() => {
     if (!isReplaying || !data || data.tickBuffer.length === 0) return null;
-    return sliceBufferToCursor(data.tickBuffer, replayCursorTimestamp);
+    return sliceBufferToCursor(data.tickBuffer, replayCursorTimestamp ?? data.meta?.startMs ?? null);
   }, [isReplaying, data, replayCursorTimestamp]);
 
   return {

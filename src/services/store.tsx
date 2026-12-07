@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { api } from "./api.ts";
 import { wsClient } from "./ws.ts";
 import type { Account, Order, Position, Symbol, User } from "./schemas.ts";
+import type { Timeframe } from "../pages/trading/constants.ts";
 import { safeStorage } from "../lib/safe-storage.ts";
 import { isHlMarketData } from "../hyperliquid/ui/mode.ts";
 
@@ -307,6 +308,8 @@ interface TradingState {
   replayCursorTimestamp: number | null;
   /** Session date (YYYY-MM-DD) of the active replay, set when replay starts. */
   replaySessionDate: string | null;
+  /** Timeframe the replay plays on, set when replay starts. */
+  replayTimeframe: Timeframe;
 
   setActiveAccount: (id: string) => void;
   loadAccounts: () => Promise<void>;
@@ -344,6 +347,7 @@ export const useTradingStore = create<TradingState>((set, get) => ({
   replaySpeed: 1,
   replayCursorTimestamp: null,
   replaySessionDate: null,
+  replayTimeframe: "1m",
 
   setActiveAccount: (id) => {
     safeStorage.setItem("active_account", id);
@@ -522,7 +526,8 @@ function nextReplayState(
     replayVersion: state.replayVersion + 1,
     isReplaying: !isStopped,
     replayPaused: replayPausedAfter(action, state.replayPaused),
-    replaySpeed: isStopped ? 1 : (opts?.speed ?? state.replaySpeed),
+    // The chosen speed survives a stop, so the next replay starts at it.
+    replaySpeed: opts?.speed ?? state.replaySpeed,
     replayCursorTimestamp: isStopped
       ? null
       : (opts?.cursorTimestamp ?? state.replayCursorTimestamp),

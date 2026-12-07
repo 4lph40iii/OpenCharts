@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useTradingStore } from "../../services/store.tsx";
 import { useReplaySession } from "../../services/queries.ts";
 import { api } from "../../services/api.ts";
+import { timeframeMs } from "../../services/replay.ts";
 
 /**
  * Maximum candles advanced per rAF frame when catching up (e.g. after seek).
@@ -69,7 +70,7 @@ function finishReplay(accountId: string, sessionDate: string | null, endMs: numb
 /**
  * Drives the client-side replay clock using requestAnimationFrame.
  *
- * - Advances replayCursorTimestamp at replaySpeed × real time.
+ * - Advances replayCursorTimestamp at replaySpeed bars per second.
  * - Throttles Zustand writes to STORE_SYNC_MS to avoid per-frame re-renders.
  * - Debounces server PATCH to SERVER_SYNC_MS for cursor persistence.
  * - Advances up to MAX_TICKS_PER_FRAME tick indices per frame (chunked).
@@ -84,11 +85,17 @@ export function useReplayPlayback(accountId: string) {
   const replaySessionDate = useTradingStore((s) => s.replaySessionDate);
 
   const selectedSymbol = useTradingStore((s) => s.selectedSymbol);
+  const replayTimeframe = useTradingStore((s) => s.replayTimeframe);
   const { data: sessionData } = useReplaySession(
     isReplaying ? accountId : null,
     replaySessionDate,
     selectedSymbol,
+    replayTimeframe,
   );
+  const barMsRef = useRef(timeframeMs(replayTimeframe));
+  useEffect(() => {
+    barMsRef.current = timeframeMs(replayTimeframe);
+  }, [replayTimeframe]);
 
   // ── Stable refs (no re-render on change) ────────────────
   const speedRef = useRef(replaySpeed);
@@ -168,14 +175,16 @@ export function useReplayPlayback(accountId: string) {
       // Cap real delta to 100ms to handle tab-switch gaps gracefully
       const realDeltaMs = Math.min(now - lastFrameTimeRef.current, 100);
       lastFrameTimeRef.current = now;
-      const replayDeltaMs = realDeltaMs * speedRef.current;
+      // Speed is bars per second: 1× reveals one candle a second on any timeframe.
+      const replayDeltaMs = (realDeltaMs / 1000) * speedRef.current * barMsRef.current;
 
       const buf = tickBufferRef.current;
       if (buf.length === 0) return true; // session data still loading
 
       const endMs = buf[buf.length - 1]!.t;
-      // Initialise cursor to buffer start on the first frame of a session
-      const prevCursorMs = localCursorMsRef.current ?? buf[0]!.t;
+      // Initialise cursor to the session start on the first frame
+      const prevCursorMs =
+        localCursorMsRef.current ?? sessionData?.meta?.startMs ?? buf[0]!.t;
       const newCursorMs = Math.min(prevCursorMs + replayDeltaMs, endMs);
       localCursorMsRef.current = newCursorMs;
 
@@ -206,7 +215,7 @@ export function useReplayPlayback(accountId: string) {
         rafIdRef.current = null;
       }
     };
-  }, [isReplaying, replayPaused, accountId]);
+  }, [isReplaying, replayPaused, accountId, sessionData?.meta?.startMs]);
 
   // Cleanup on unmount
   useEffect(() => {

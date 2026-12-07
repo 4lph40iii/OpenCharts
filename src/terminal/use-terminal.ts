@@ -49,6 +49,8 @@ export interface TerminalContextValue {
   candles: ReturnType<typeof useCandles>["data"];
   liveCandle: ReturnType<typeof useTradingStore.getState>["liveCandleUpdates"][string] | undefined;
   replayCandles: ReturnType<typeof useReplayChartData>["replayCandles"];
+  /** Timeframe of the active replay (charts show it while replaying). */
+  replayTimeframe: Timeframe;
   replayTradeEvents: ReturnType<typeof useReplayChartData>["replayTradeEvents"];
   isReplaying: boolean;
 

@@ -10,8 +10,9 @@ import { publish } from "./demo/bus.ts";
  * state, broadcasting `ReplayStateChanged` so the store and HUD stay in sync.
  *
  * The buffer comes from the installed adapter's `getCandles`, so replay works
- * against any backend rather than needing one of its own. A "session" is the
- * 1-minute history for the charted symbol on the requested date.
+ * against any backend rather than needing one of its own. A "session" starts
+ * at midnight (local) on the chosen date and plays forward toward the present
+ * on the chosen timeframe, with some earlier bars shown for context.
  */
 
 export type ReplaySessionPayload = {
@@ -33,7 +34,14 @@ export type ReplaySessionPayload = {
     pnl: number | null;
     ruleCode?: string;
   }>;
-  meta: { primarySymbol: string | null; sessionDate: string; tickCount: number };
+  meta: {
+    primarySymbol: string | null;
+    sessionDate: string;
+    tickCount: number;
+    timeframe: string;
+    /** Where playback starts (epoch ms): the chosen date, after the context bars. */
+    startMs: number | null;
+  };
 };
 
 type SessionState = {
@@ -49,46 +57,77 @@ let session: SessionState | null = null;
 /** Symbol to play back when the caller does not name one. */
 const DEFAULT_SYMBOL = "BTCUSD";
 
-/** Enough 1m bars to cover a trading day with room to spare. */
-const SESSION_BAR_LIMIT = 2000;
+/** Bars played forward from the chosen date (capped at the present). */
+const SESSION_BAR_LIMIT = 1500;
 
 /**
- * Bars revealed before playback begins. Starting exactly at the first bar
- * leaves the chart auto-fitting a single candle across the whole pane, which
- * looks broken for the first few seconds.
+ * Bars shown before the chosen date so the chart has context. Starting at a
+ * single candle leaves the chart auto-fitting it across the whole pane.
  */
-const WARMUP_BARS = 30;
+const WARMUP_BARS = 100;
+
+/** Minimum bars on screen when playback begins. */
+const MIN_CONTEXT_BARS = 30;
+
+export const REPLAY_TIMEFRAME_MS: Readonly<Record<string, number>> = {
+  "1m": 60_000,
+  "5m": 5 * 60_000,
+  "15m": 15 * 60_000,
+  "30m": 30 * 60_000,
+  "1h": 3_600_000,
+  "4h": 4 * 3_600_000,
+  "1d": 86_400_000,
+  "1w": 7 * 86_400_000,
+};
+
+export function timeframeMs(timeframe: string): number {
+  return REPLAY_TIMEFRAME_MS[timeframe] ?? 60_000;
+}
 
 function emit(action: string, opts: { speed?: number; cursorTimestamp?: number } = {}): void {
   publish("market-data", { eventType: "ReplayStateChanged", action, ...opts });
 }
 
-function dayBounds(sessionDate: string): { startMs: number; endMs: number } {
+/** Fetch window: context bars before midnight on `sessionDate`, then up to the limit or now. */
+export function sessionWindow(
+  sessionDate: string,
+  timeframe: string,
+  now: number = Date.now(),
+): { fromMs: number; startMs: number; toMs: number } {
+  const tf = timeframeMs(timeframe);
   const startMs = new Date(`${sessionDate}T00:00:00`).getTime();
-  return { startMs, endMs: startMs + 24 * 60 * 60 * 1000 };
+  return {
+    fromMs: startMs - WARMUP_BARS * tf,
+    startMs,
+    toMs: Math.min(now, startMs + SESSION_BAR_LIMIT * tf),
+  };
 }
 
 export async function getSession(
   sessionDate: string,
   symbol: string = DEFAULT_SYMBOL,
   accountId?: string,
+  timeframe: string = "1m",
 ): Promise<ReplaySessionPayload> {
   const adapter = getAdapter();
-  const { startMs, endMs } = dayBounds(sessionDate);
+  const { fromMs, startMs, toMs } = sessionWindow(sessionDate, timeframe);
 
-  const bars = await adapter.marketData.getCandles({
-    symbol,
-    timeframe: "1m",
-    limit: SESSION_BAR_LIMIT,
-    fromMs: startMs,
-    toMs: endMs,
-  });
+  const bars = Number.isFinite(startMs)
+    ? await adapter.marketData.getCandles({
+        symbol,
+        timeframe,
+        limit: WARMUP_BARS + SESSION_BAR_LIMIT,
+        fromMs,
+        toMs,
+      })
+    : [];
 
   const tickBuffer = bars
     .filter((c) => {
       const ms = c.time * 1000;
-      return ms >= startMs && ms < endMs;
+      return ms >= fromMs && ms < toMs;
     })
+    .sort((a, b) => a.time - b.time)
     .map((c) => ({
       t: c.time * 1000,
       o: c.open,
@@ -97,6 +136,12 @@ export async function getSession(
       c: c.close,
       v: c.volume ?? 0,
     }));
+  // Nothing on or after the chosen date means there is nothing to play.
+  let startIdx = tickBuffer.findIndex((b) => b.t >= startMs);
+  const playable = startIdx >= 0;
+  // Without earlier history to show, still start a few bars in.
+  if (playable && startIdx < MIN_CONTEXT_BARS) startIdx = Math.min(MIN_CONTEXT_BARS, tickBuffer.length - 1);
+  const endMs = toMs;
 
   // Trades closed inside the replayed window become markers on the chart.
   let tradeEvents: ReplaySessionPayload["tradeEvents"] = [];
@@ -107,7 +152,7 @@ export async function getSession(
         .filter((p) => {
           if (!p.closedAt) return false;
           const closedMs = Date.parse(p.closedAt);
-          return Number.isFinite(closedMs) && closedMs >= startMs && closedMs < endMs;
+          return Number.isFinite(closedMs) && closedMs >= fromMs && closedMs <= endMs;
         })
         .map((p) => ({
           id: p.id,
@@ -133,12 +178,14 @@ export async function getSession(
         session?.cursorTimestamp != null ? new Date(session.cursorTimestamp).toISOString() : null,
       sessionDate,
     },
-    tickBuffer,
+    tickBuffer: playable ? tickBuffer : [],
     tradeEvents,
     meta: {
-      primarySymbol: tickBuffer.length > 0 ? symbol : null,
+      primarySymbol: symbol,
       sessionDate,
-      tickCount: tickBuffer.length,
+      tickCount: playable ? tickBuffer.length : 0,
+      timeframe,
+      startMs: playable ? tickBuffer[startIdx]!.t : null,
     },
   };
 }
@@ -148,15 +195,14 @@ export async function start(
   speed = 1,
   symbol: string = DEFAULT_SYMBOL,
   accountId?: string,
-): Promise<{ speed: number; seed: null }> {
-  const payload = await getSession(sessionDate, symbol, accountId);
-  const buffer = payload.tickBuffer;
-  const first =
-    buffer.length > 0 ? (buffer[Math.min(WARMUP_BARS, buffer.length - 1)]?.t ?? null) : null;
+  timeframe: string = "1m",
+): Promise<{ speed: number; seed: null; tickCount: number }> {
+  const payload = await getSession(sessionDate, symbol, accountId, timeframe);
+  const first = payload.meta.startMs;
 
   session = { id: uid(), status: "PLAYING", speed, cursorTimestamp: first, sessionDate };
   emit("started", { speed, ...(first != null ? { cursorTimestamp: first } : {}) });
-  return { speed, seed: null };
+  return { speed, seed: null, tickCount: payload.meta.tickCount };
 }
 
 export function pause(): void {

@@ -359,10 +359,15 @@ export const api = {
   // ── Session replay ──
   // Built on top of `marketData.getCandles`, so replay works against any
   // adapter rather than needing one of its own.
-  replayGetSession: (_accountId: string, sessionDate: string, symbol?: string) =>
-    replay.getSession(sessionDate, symbol),
-  replayStart: (_accountId: string, sessionDate: string, speed = 1, symbol?: string) =>
-    replay.start(sessionDate, speed, symbol),
+  replayGetSession: (accountId: string, sessionDate: string, symbol?: string, timeframe?: string) =>
+    replay.getSession(sessionDate, symbol, accountId, timeframe),
+  replayStart: (
+    accountId: string,
+    sessionDate: string,
+    speed = 1,
+    symbol?: string,
+    timeframe?: string,
+  ) => replay.start(sessionDate, speed, symbol, accountId, timeframe),
   replayPause: (_accountId: string, _sessionDate: string) => {
     replay.pause();
     return Promise.resolve({ success: true });

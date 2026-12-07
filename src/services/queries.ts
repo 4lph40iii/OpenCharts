@@ -297,10 +297,15 @@ export function useReplaySession(
   accountId: string | null,
   sessionDate: string | null,
   symbol?: string,
+  timeframe?: string,
 ) {
   return useQuery({
-    queryKey: [...queryKeys.replay.session(accountId!, sessionDate!), symbol ?? "auto"],
-    queryFn: () => api.replayGetSession(accountId!, sessionDate!, symbol),
+    queryKey: [
+      ...queryKeys.replay.session(accountId!, sessionDate!),
+      symbol ?? "auto",
+      timeframe ?? "1m",
+    ],
+    queryFn: () => api.replayGetSession(accountId!, sessionDate!, symbol, timeframe),
     enabled: !!accountId && !!sessionDate,
     // 30s, not Infinity — replaying *today* a second time must pick up trades
     // and candles recorded since the previous run.

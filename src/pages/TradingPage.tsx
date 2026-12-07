@@ -47,6 +47,7 @@ export function TradingPage() {
     candles,
     liveCandle,
     replayCandles,
+    replayTimeframe,
     replayTradeEvents,
     isReplaying,
     chartPrefs,
@@ -226,7 +227,7 @@ export function TradingPage() {
                 <ChartPanel
                   candles={replayCandles ?? candles ?? []}
                   selectedSymbol={selectedSymbol}
-                  timeframe={replayCandles ? "1m" : timeframe}
+                  timeframe={replayCandles ? replayTimeframe : timeframe}
                   isDark={isDark}
                   activeIndicators={activeIndicators}
                   drawingTool={drawingTool}

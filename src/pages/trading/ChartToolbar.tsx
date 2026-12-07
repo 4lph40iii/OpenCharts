@@ -294,14 +294,14 @@ export function ChartToolbar({
         </div>
       )}
 
-      {/* Timeframe Selector — locked to 1m while a replay session is active */}
+      {/* Timeframe Selector — locked while a replay session is active */}
       <div className="flex items-center gap-0.5 ml-1 shrink-0">
         {TIMEFRAMES.map((tf) => (
           <button
             key={tf}
             onClick={() => onTimeframeChange(tf)}
             disabled={isReplaying}
-            title={isReplaying ? "Timeframe is fixed to 1m during replay" : undefined}
+            title={isReplaying ? "Stop the replay to change timeframe" : undefined}
             className={cn(
               "px-2 py-1 rounded-md text-xs font-medium transition-all",
               tf === timeframe
@@ -316,7 +316,9 @@ export function ChartToolbar({
       </div>
 
       {/* Session replay controls — disabled until the feature is QA'd */}
-      {REPLAY_ENABLED && replayAccountId != null && <ReplayHUD accountId={replayAccountId} />}
+      {REPLAY_ENABLED && replayAccountId != null && (
+        <ReplayHUD accountId={replayAccountId} symbol={selectedSymbol} timeframe={timeframe} />
+      )}
 
       {/* Chart layout templates (save/load/autosave) */}
       {onSetIndicators && onSetPlugins && (

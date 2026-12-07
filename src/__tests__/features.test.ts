@@ -104,13 +104,12 @@ describe("session replay", () => {
     expect(session.meta.tickCount).toBe(session.tickBuffer.length);
   });
 
-  it("returns bars in chronological order inside the requested day", async () => {
+  it("returns bars in chronological order inside the session window", async () => {
     const session = await replay.getSession(today);
-    const start = new Date(`${today}T00:00:00`).getTime();
-    const end = start + 24 * 60 * 60 * 1000;
+    const { fromMs, toMs } = replay.sessionWindow(today, "1m");
     for (const bar of session.tickBuffer) {
-      expect(bar.t).toBeGreaterThanOrEqual(start);
-      expect(bar.t).toBeLessThan(end);
+      expect(bar.t).toBeGreaterThanOrEqual(fromMs);
+      expect(bar.t).toBeLessThanOrEqual(Math.max(toMs, Date.now()));
     }
     const times = session.tickBuffer.map((b: { t: number }) => b.t);
     expect([...times].sort((a, b) => a - b)).toEqual(times);
@@ -119,7 +118,8 @@ describe("session replay", () => {
   it("reports an empty session for a day with no bundled history", async () => {
     const session = await replay.getSession("2001-01-01");
     expect(session.tickBuffer).toHaveLength(0);
-    expect(session.meta.primarySymbol).toBeNull();
+    expect(session.meta.tickCount).toBe(0);
+    expect(session.meta.startMs).toBeNull();
   });
 
   it("broadcasts transport changes the store already understands", async () => {
@@ -175,6 +175,22 @@ describe("session replay", () => {
     const session = await replay.getSession(today, "BTCUSD", accountId);
     expect(session.tradeEvents.length).toBeGreaterThan(0);
     expect(session.tradeEvents[0]).toMatchObject({ type: "exit", symbolName: "BTCUSD" });
+  });
+
+  it("replays the chosen timeframe and plays from the chosen date", async () => {
+    const session = await replay.getSession(today, "BTCUSD", undefined, "15m");
+    expect(session.meta.timeframe).toBe("15m");
+    if (session.tickBuffer.length > 1) {
+      expect(session.tickBuffer[1]!.t - session.tickBuffer[0]!.t).toBe(15 * 60_000);
+    }
+  });
+
+  it("sessionWindow shows context bars before the date and stops at now", () => {
+    const now = Date.parse("2026-03-10T12:00:00");
+    const w = replay.sessionWindow("2026-03-10", "1h", now);
+    expect(w.startMs).toBe(new Date("2026-03-10T00:00:00").getTime());
+    expect(w.startMs - w.fromMs).toBe(100 * 3_600_000);
+    expect(w.toMs).toBe(now);
   });
 
   it("ignores transport calls with no active session", () => {

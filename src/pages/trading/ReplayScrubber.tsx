@@ -4,17 +4,17 @@ import { useReplaySession } from "../../services/queries.ts";
 import { api } from "../../services/api.ts";
 
 function formatTime(epochMs: number): string {
-  return new Date(epochMs).toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  const d = new Date(epochMs);
+  const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const time = d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${date} ${time}`;
 }
 
 export function ReplayScrubber({ accountId }: { accountId: string }) {
   const { replayCursorTimestamp, replaySessionDate } = useTradingStore();
   const selectedSymbol = useTradingStore((s) => s.selectedSymbol);
-  const { data } = useReplaySession(accountId, replaySessionDate, selectedSymbol);
+  const replayTimeframe = useTradingStore((s) => s.replayTimeframe);
+  const { data } = useReplaySession(accountId, replaySessionDate, selectedSymbol, replayTimeframe);
 
   const barRef = useRef<HTMLDivElement>(null);
 

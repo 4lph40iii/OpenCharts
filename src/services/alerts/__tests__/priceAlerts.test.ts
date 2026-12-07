@@ -7,6 +7,7 @@ import {
   isHit,
   startAlertWatcher,
   usePriceAlerts,
+  type PriceAlert,
 } from "../priceAlerts.ts";
 
 vi.mock("../../../lib/chart-plugins/drawing-tools/line-alerts.ts", () => ({ playAlertBeep: vi.fn() }));
@@ -46,7 +47,7 @@ describe("price alerts", () => {
       tick("BTC", 100_500);
       tick("BTC", 101_000);
       tick("xyz:EUR", 1.06);
-      const [eur, btc] = usePriceAlerts.getState().alerts;
+      const [eur, btc] = usePriceAlerts.getState().alerts as [PriceAlert, PriceAlert];
       expect(btc.triggeredAt).toBeTruthy();
       expect(btc.triggeredPrice).toBe(100_500);
       expect(eur.triggeredAt).toBeUndefined();
@@ -61,7 +62,7 @@ describe("price alerts", () => {
     usePriceAlerts.getState().trigger([a.id], 51);
     expect(alertsHit(usePriceAlerts.getState().alerts, "BTC", 60)).toHaveLength(0);
     usePriceAlerts.getState().rearm(a.id, 60);
-    expect(usePriceAlerts.getState().alerts[0].condition).toBe("below");
+    expect(usePriceAlerts.getState().alerts[0]!.condition).toBe("below");
     usePriceAlerts.getState().trigger([a.id], 49);
     usePriceAlerts.getState().clearTriggered();
     expect(usePriceAlerts.getState().alerts).toHaveLength(0);

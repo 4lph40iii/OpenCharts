@@ -1,6 +1,8 @@
 // ── Trading Page Constants ────────────────────────────────────────────────────
 
-export const TIMEFRAMES = ["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"] as const;
+export const TIMEFRAMES = ["1s", "5s", "15s", "30s", "1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"] as const;
+/** Seconds charts are built in the browser from the live trade/tick stream (no history before you open them). */
+export const isSecondsTf = (tf: string): boolean => /^\d+s$/.test(tf);
 export type Timeframe = (typeof TIMEFRAMES)[number];
 
 /**
@@ -224,6 +226,10 @@ export const DRAWING_WIDTHS = [1, 2, 3, 4] as const;
 
 /** Timeframe interval in milliseconds */
 export const TF_INTERVAL_MS: Record<Timeframe, number> = {
+  "1s": 1_000,
+  "5s": 5_000,
+  "15s": 15_000,
+  "30s": 30_000,
   "1m": 60_000,
   "5m": 5 * 60_000,
   "15m": 15 * 60_000,

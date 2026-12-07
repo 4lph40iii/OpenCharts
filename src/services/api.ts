@@ -1,4 +1,5 @@
 import { getAdapter } from "../adapter/registry.ts";
+import { isSecondTimeframe, secondCandles, watchOrderFlow } from "./orderflow/recorder.ts";
 import type { OrderModification, PositionModification } from "../adapter/types.ts";
 import { uid } from "../lib/uid.ts";
 import type { DrawingLine } from "../pages/trading/constants.ts";
@@ -185,6 +186,20 @@ const authResponse = (): AuthResponse => ({
   user: DEMO_USER,
 });
 
+/** Seconds bars from the order-flow recorder; asking for them starts recording the symbol. */
+const secondsWatch = new Map<string, () => void>();
+function secondsCandles(symbol: string, tf: Parameters<typeof secondCandles>[1], limit?: number, toMs?: number): Candle[] {
+  if (!secondsWatch.has(symbol)) secondsWatch.set(symbol, watchOrderFlow(symbol));
+  return secondCandles(symbol, tf, limit, toMs).map((c) => ({
+    time: c.time,
+    open: c.open,
+    high: c.high,
+    low: c.low,
+    close: c.close,
+    volume: c.volume,
+  })) as Candle[];
+}
+
 export const api = {
   // ── Session ──
   // OpenCharts ships no authentication: the host application owns identity and
@@ -207,7 +222,9 @@ export const api = {
     limit?: number,
     range?: { fromMs?: number; toMs?: number },
   ): Promise<Candle[]> =>
-    getAdapter().marketData.getCandles({
+    isSecondTimeframe(timeframe)
+      ? Promise.resolve(secondsCandles(symbol, timeframe, limit, range?.toMs))
+      : getAdapter().marketData.getCandles({
       symbol,
       timeframe,
       limit,

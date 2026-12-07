@@ -769,6 +769,24 @@ export class FakeHyperliquid {
         const interval = String(sub.interval);
         const last = this.candles(coin, interval, 0, Date.now()).at(-1);
         if (last) this.send(entry, "candle", last);
+      } else if (sub.type === "trades") {
+        // A few prints around the mid, mostly small with the odd big one.
+        const coin = String(sub.coin);
+        const mid = this.midOf(coin);
+        const now = Date.now();
+        const trades = Array.from({ length: 3 }, (_, i) => {
+          const buy = Math.random() < 0.55;
+          const big = Math.random() < 0.04;
+          return {
+            coin,
+            side: buy ? "B" : "A",
+            px: str(mid * (1 + (buy ? 1 : -1) * Math.random() * 0.0004)),
+            sz: str((big ? 25 : 0.2 + Math.random()) * (mid > 1000 ? 0.05 : 1), 4),
+            time: now + i,
+            tid: now * 10 + i,
+          };
+        });
+        this.send(entry, "trades", trades);
       }
     }
   }

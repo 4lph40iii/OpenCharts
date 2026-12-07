@@ -4,6 +4,7 @@ import type {
   MarketDataSource,
   MarketEvent,
   Quote,
+  TradePrint,
   Unsubscribe,
 } from "../adapter/types.ts";
 import type { Candle, Symbol as OcSymbol } from "../services/schemas.ts";
@@ -102,6 +103,28 @@ interface BboFrame {
 interface MidsFrame {
   dex?: string;
   mids?: Record<string, string>;
+}
+
+interface HlTrade {
+  coin?: string;
+  side?: string;
+  px?: string;
+  sz?: string;
+  time?: number;
+}
+
+/** HL `trades` frames: side "B" = the buyer was the aggressor, "A" = the seller. */
+export function parseHlTrades(data: unknown, coin: string): TradePrint[] {
+  if (!Array.isArray(data)) return [];
+  const out: TradePrint[] = [];
+  for (const t of data as HlTrade[]) {
+    if (!t || t.coin !== coin) continue;
+    const price = Number(t.px);
+    const size = Number(t.sz);
+    if (!(price > 0) || !(size > 0) || (t.side !== "B" && t.side !== "A")) continue;
+    out.push({ time: Number(t.time) || Date.now(), price, size, side: t.side === "B" ? "buy" : "sell" });
+  }
+  return out;
 }
 
 export function createHyperliquidMarketData(
@@ -426,6 +449,13 @@ export function createHyperliquidMarketData(
       } catch (err) {
         throw new Error(`Could not load a quote for ${symbol}: ${describe(err)}`);
       }
+    },
+
+    subscribeTrades(symbol: string, handler: (trades: TradePrint[]) => void): Unsubscribe {
+      return socket.subscribe({ type: "trades", coin: symbol }, (data) => {
+        const prints = parseHlTrades(data, symbol);
+        if (prints.length) handler(prints);
+      });
     },
 
     subscribe(handler: (event: MarketEvent) => void): Unsubscribe {

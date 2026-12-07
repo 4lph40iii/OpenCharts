@@ -32,4 +32,5 @@ export type {
   TradingEvent,
   TradingGateway,
   Unsubscribe,
+  TradePrint,
 } from "./types.ts";

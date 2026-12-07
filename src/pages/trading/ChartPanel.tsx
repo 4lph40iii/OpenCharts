@@ -74,6 +74,7 @@ import { RangeFilterStudy } from "../../lib/chart-plugins/studies/rangeFilter.ts
 import { RsiDivergenceStudy } from "../../lib/chart-plugins/studies/rsiDivergence.ts";
 import { AnchoredVwapStudy } from "../../lib/chart-plugins/studies/avwap.ts";
 import { HtfCandlesStudy } from "../../lib/chart-plugins/studies/htfCandles.ts";
+import { CvdStudy, FootprintStudy } from "../../lib/chart-plugins/studies/orderFlow.ts";
 import type { StudyContext } from "../../lib/chart-plugins/studies/base.ts";
 import type { Bar } from "../../lib/studies/bars.ts";
 import { barIndexAt, publishCrosshair, subscribeCrosshair } from "../../lib/crosshairSync.ts";
@@ -345,6 +346,8 @@ const PLUGIN_FACTORIES: Record<string, (ctx: PluginBuildCtx) => ISeriesPrimitive
   "rsi-divergence": (ctx) => new RsiDivergenceStudy(studyCtx(ctx)),
   avwap: (ctx) => new AnchoredVwapStudy(studyCtx(ctx)),
   "htf-candles": (ctx) => new HtfCandlesStudy(studyCtx(ctx)),
+  footprint: (ctx) => new FootprintStudy(studyCtx(ctx)),
+  cvd: (ctx) => new CvdStudy(studyCtx(ctx)),
 };
 
 function buildPlugin(id: string, ctx: PluginBuildCtx): ISeriesPrimitive<Time> | null {

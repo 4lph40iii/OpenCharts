@@ -44,7 +44,9 @@ import {
   TrendingUp,
   Triangle,
   Type,
+  Grid3x3,
   Landmark,
+  ScrollText,
   Waves,
   X,
 } from "lucide-react";
@@ -57,6 +59,7 @@ import {
   type MagnetMode,
   REPLAY_ENABLED,
   TIMEFRAMES,
+  isSecondsTf,
   type Timeframe,
 } from "./constants.ts";
 import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
@@ -66,7 +69,7 @@ import { AccountMenu } from "./AccountMenu.tsx";
 import { StudyOptions } from "./StudyOptions.tsx";
 import { useThemeStore } from "../../lib/theme.ts";
 
-export type RightPanelKey = "order" | "dom" | "watchlist" | "news" | "tv-analysis" | "alerts" | "calc" | "mt5";
+export type RightPanelKey = "order" | "dom" | "watchlist" | "news" | "tv-analysis" | "alerts" | "calc" | "mt5" | "tape";
 
 function ThemeToggle() {
   const theme = useThemeStore((s) => s.theme);
@@ -330,7 +333,25 @@ export function ChartToolbar({
 
       {/* Timeframe Selector — locked while a replay session is active */}
       <div className="flex items-center gap-0.5 ml-1 shrink-0">
-        {TIMEFRAMES.map((tf) => (
+        <select
+          aria-label="Seconds timeframe"
+          value={isSecondsTf(timeframe) ? timeframe : ""}
+          disabled={isReplaying}
+          onChange={(e) => e.target.value && onTimeframeChange(e.target.value as Timeframe)}
+          title="Seconds charts, built live from the trade stream since you opened them"
+          className={cn(
+            "h-6 py-0 px-1 text-xs rounded-md border-0",
+            isSecondsTf(timeframe) ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground",
+          )}
+        >
+          <option value="">sec</option>
+          {TIMEFRAMES.filter(isSecondsTf).map((tf) => (
+            <option key={tf} value={tf}>
+              {tf}
+            </option>
+          ))}
+        </select>
+        {TIMEFRAMES.filter((tf) => !isSecondsTf(tf)).map((tf) => (
           <button
             key={tf}
             onClick={() => onTimeframeChange(tf)}
@@ -483,6 +504,12 @@ export function ChartToolbar({
           onClick={() => onRightPanel("alerts")}
         />
         <ToolButton
+          icon={ScrollText}
+          tooltip="Trade Tape (time & sales)"
+          active={showRightPanel && rightPanel === "tape"}
+          onClick={() => onRightPanel("tape")}
+        />
+        <ToolButton
           icon={Calculator}
           tooltip="Position Size Calculator"
           active={showRightPanel && rightPanel === "calc"}
@@ -551,6 +578,8 @@ const CHART_PLUGIN_ITEMS = [
   { id: "rsi-divergence", icon: GitCompareArrows, label: "RSI Divergence" },
   { id: "avwap", icon: Anchor, label: "Anchored VWAP + Bands" },
   { id: "htf-candles", icon: CandlestickChart, label: "Higher-Timeframe Candles" },
+  { id: "footprint", icon: Grid3x3, label: "Footprint + Big Trades" },
+  { id: "cvd", icon: Activity, label: "Cumulative Volume Delta (CVD)" },
 ] satisfies Array<{ id: string; icon: LucideIcon; label: string }>;
 
 function PluginsDropdown({

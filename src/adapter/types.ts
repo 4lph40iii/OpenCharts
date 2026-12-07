@@ -87,6 +87,23 @@ export interface MarketDataSource {
 
   /** Which symbols are on screen, so a feed can narrow its subscriptions. */
   setSymbolInterest?(symbols: string[]): void;
+
+  /**
+   * Individual trades (time and sales) for one symbol, with the aggressor
+   * side as reported by the venue. Optional: feeds without it get an
+   * estimate from the tick stream instead (order-flow tools say so).
+   */
+  subscribeTrades?(symbol: string, handler: (trades: TradePrint[]) => void): Unsubscribe;
+}
+
+/** One executed trade. */
+export interface TradePrint {
+  /** Epoch ms. */
+  time: number;
+  price: number;
+  size: number;
+  /** Aggressor: "buy" lifted the offer, "sell" hit the bid. */
+  side: "buy" | "sell";
 }
 
 /** Pushed by `trading.subscribe`. `entity` carries the full record when available. */
